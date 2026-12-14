@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Loader2, Search, Plus, Briefcase, Mail, Phone, Percent } from 'lucide-react';
-import { userService } from '../../../services/userService';
+import { newId, usePms } from '../../../store/pmsStore';
 
 export default function TravelAgents() {
-  const [agents, setAgents] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [agents, setAgents] = usePms('travelAgents');
+  const isLoading = false;
+  const isSubmitting = false;
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
 
@@ -13,41 +13,12 @@ export default function TravelAgents() {
     name: '', contact: '', email: '', phone: '', commission: '', status: 'Active'
   });
 
-  useEffect(() => {
-    const fetchAgents = async () => {
-      try {
-        setIsLoading(true);
-        const data = await userService.getTravelAgents();
-        setAgents(data);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchAgents();
-  }, []);
-
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      await userService.addTravelAgent(formData);
-      alert('Travel Agent successfully registered!');
-      
-      const newAgent = {
-        id: `TA-${Math.floor(Math.random() * 1000)}`,
-        ...formData
-      };
-      
-      setAgents(prev => [newAgent, ...prev]);
-      setFormData({ name: '', contact: '', email: '', phone: '', commission: '', status: 'Active' });
-      setShowAddForm(false);
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      setIsSubmitting(false);
-    }
+    const newAgent = { id: newId('TA'), ...formData };
+    setAgents(prev => [newAgent, ...prev]);
+    setFormData({ name: '', contact: '', email: '', phone: '', commission: '', status: 'Active' });
+    setShowAddForm(false);
   };
 
   const filteredAgents = agents.filter(a => 

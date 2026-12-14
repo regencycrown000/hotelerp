@@ -101,6 +101,47 @@ export function logReport(logs, from, to) {
   });
 }
 
+export function gstReport({ bookings, orders }, from, to) {
+  const rows = [
+    ...bookings.filter((b) => !CLOSED.includes(b.status) && inRange(bookingDate(b), from, to)).map((b) => {
+      const total = Number(b.total || 0);
+      const taxable = Math.round(total / 1.12);
+      const tax = total - taxable;
+      return {
+        id: b.id,
+        date: bookingDate(b),
+        invoiceNo: b.invoiceNo || `INV-${b.id}`,
+        party: b.guestName || b.guest || '—',
+        source: 'Room',
+        taxable,
+        cgst: Math.round(tax / 2),
+        sgst: tax - Math.round(tax / 2),
+        total,
+      };
+    }),
+    ...orders.filter((o) => inRange(orderDate(o), from, to)).map((o) => {
+      const total = Number(o.total || 0);
+      const taxable = Math.round(total / 1.18);
+      const tax = total - taxable;
+      return {
+        id: o.id,
+        date: orderDate(o),
+        invoiceNo: `POS-${o.id}`,
+        party: o.guestOrRoom || 'Restaurant',
+        source: 'POS',
+        taxable,
+        cgst: Math.round(tax / 2),
+        sgst: tax - Math.round(tax / 2),
+        total,
+      };
+    }),
+  ].sort((a, b) => b.date.localeCompare(a.date));
+  const taxable = rows.reduce((s, r) => s + r.taxable, 0);
+  const tax = rows.reduce((s, r) => s + r.cgst + r.sgst, 0);
+  const total = rows.reduce((s, r) => s + r.total, 0);
+  return { rows, totals: { taxable, tax, total } };
+}
+
 // For the Reports dashboard.
 export function dashboardData() {
   const all = loadAll();

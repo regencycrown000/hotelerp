@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { Search, ShoppingCart, Plus, Minus, Trash2, UtensilsCrossed, User } from 'lucide-react';
-import { usePms } from '../../../store/pmsStore';
+import { Search, ShoppingCart, Plus, Minus, Trash2, UtensilsCrossed, User, PauseCircle, PlayCircle } from 'lucide-react';
+import { newId, usePms } from '../../../store/pmsStore';
 
 export default function ServiceTerminal() {
   // --- STATE ---
   const [menuItems] = usePms('menuItems');
   const [bookings, setBookings] = usePms('bookings');
   const [, setOrders] = usePms('posOrders');
+  const [heldOrders, setHeldOrders] = usePms('heldOrders');
   const [cart, setCart] = useState([]);
   const [activeCategory, setActiveCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -258,7 +259,19 @@ export default function ServiceTerminal() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (!cart.length) return;
+                setHeldOrders((prev) => [{ id: newId('HOLD'), items: cart, guestId: selectedGuest, heldAt: new Date().toISOString() }, ...prev]);
+                setCart([]);
+              }}
+              disabled={cart.length === 0}
+              className="py-3 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl text-xs font-bold hover:bg-amber-100 transition-colors disabled:opacity-50 flex items-center justify-center gap-1"
+            >
+              <PauseCircle className="w-4 h-4" /> Hold Order
+            </button>
             <button 
               onClick={() => handleCheckout('pay_now')}
               disabled={cart.length === 0}
@@ -271,9 +284,39 @@ export default function ServiceTerminal() {
               disabled={cart.length === 0}
               className="py-3 bg-slate-900 text-white rounded-xl text-sm font-bold shadow-md hover:bg-slate-800 transition-colors disabled:opacity-50"
             >
-              Charge to Room
+              Charge Room
             </button>
           </div>
+          {heldOrders.length > 0 && (
+            <div className="mt-3 pt-3 border-t border-slate-100 space-y-1.5 max-h-28 overflow-y-auto">
+              <div className="text-[11px] font-bold text-slate-400 uppercase">Held Orders ({heldOrders.length})</div>
+              {heldOrders.map((h) => (
+                <div key={h.id} className="flex items-center justify-between text-xs bg-amber-50/60 px-2.5 py-1.5 rounded border border-amber-100">
+                  <span className="font-medium text-slate-700">{h.items.length} item(s) · ₹{h.items.reduce((s, i) => s + Number(i.price) * i.qty, 0)}</span>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCart(h.items);
+                        if (h.guestId) setSelectedGuest(h.guestId);
+                        setHeldOrders((prev) => prev.filter((x) => x.id !== h.id));
+                      }}
+                      className="text-[#000082] font-bold inline-flex items-center gap-0.5 hover:underline"
+                    >
+                      <PlayCircle className="w-3.5 h-3.5" /> Resume
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHeldOrders((prev) => prev.filter((x) => x.id !== h.id))}
+                      className="text-rose-600 hover:underline"
+                    >
+                      Drop
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
       </div>

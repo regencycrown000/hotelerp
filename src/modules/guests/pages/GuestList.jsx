@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Search, Filter, Plus, Mail, Phone, Edit, Trash2, X, UploadCloud, FileText, UserSquare2 } from 'lucide-react';
+import { Search, Download, Plus, Mail, Phone, Edit, Trash2, X, UploadCloud, FileText, UserSquare2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { usePms } from '../../../store/pmsStore';
+import { useActiveProperty, usePms } from '../../../store/pmsStore';
+import { downloadCsv, toCsv } from '../../reports/reportData';
 
 export default function GuestList() {
   // --- STATE ---
+  const { property } = useActiveProperty();
   const [guests, setGuests] = usePms('guests');
   const [searchQuery, setSearchQuery] = useState('');
   
@@ -17,6 +19,10 @@ export default function GuestList() {
     email: '',
     phone: '',
     dob: '',
+    address: '',
+    companyName: '',
+    companyAddress: '',
+    type: 'Normal',
     nationality: '',
     idType: 'Aadhaar / National ID',
     idNumber: '',
@@ -28,7 +34,7 @@ export default function GuestList() {
   // --- ACTIONS ---
   const handleOpenNew = () => {
     setEditingId(null);
-    setFormData({ name: '', email: '', phone: '', dob: '', nationality: '', idType: 'Aadhaar / National ID', idNumber: '', idFileName: '', tier: 'Silver', status: 'Active' });
+    setFormData({ name: '', email: '', phone: '', dob: '', address: '', companyName: '', companyAddress: '', type: 'Normal', nationality: '', idType: 'Aadhaar / National ID', idNumber: '', idFileName: '', tier: 'Silver', status: 'Active' });
     setShowModal(true);
   };
 
@@ -39,6 +45,10 @@ export default function GuestList() {
       email: guest.email || '', 
       phone: guest.phone || '', 
       dob: guest.dob || '',
+      address: guest.address || '',
+      companyName: guest.companyName || '',
+      companyAddress: guest.companyAddress || '',
+      type: guest.type || 'Normal',
       nationality: guest.nationality || '',
       idType: guest.idType || 'Aadhaar / National ID',
       idNumber: guest.idNumber || '',
@@ -111,8 +121,24 @@ export default function GuestList() {
           <p className="text-sm text-slate-500 mt-1">Manage guest profiles, loyalty tiers, and compliance documents.</p>
         </div>
         <div className="flex gap-3">
-          <button className="flex items-center px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-bold shadow-sm hover:bg-slate-50 transition-colors">
-            <Filter className="w-4 h-4 mr-2" /> Filters
+          <button
+            onClick={() => {
+              const slug = (property?.code || 'hotel').toLowerCase();
+              downloadCsv(`${slug}-guests.csv`, toCsv([
+                { key: 'id', label: 'ID' },
+                { key: 'name', label: 'Name' },
+                { key: 'email', label: 'Email' },
+                { key: 'phone', label: 'Mobile' },
+                { key: 'address', label: 'Address' },
+                { key: 'companyName', label: 'Company Name' },
+                { key: 'companyAddress', label: 'Company Address' },
+                { key: 'type', label: 'Type' },
+                { key: 'dob', label: 'Date of Birth' },
+              ], filteredGuests));
+            }}
+            className="flex items-center px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-bold shadow-sm hover:bg-slate-50 transition-colors"
+          >
+            <Download className="w-4 h-4 mr-2" /> Export Guests
           </button>
           <button 
             onClick={handleOpenNew}
@@ -356,9 +382,30 @@ export default function GuestList() {
                 </div>
               </div>
 
-              {/* Section 3: Settings */}
+              {/* Section 3: Settings & Company */}
               <div>
-                <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 border-b border-slate-100 pb-2">Account Settings</h4>
+                <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 border-b border-slate-100 pb-2">Address, Company & Type</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
+                  <div className="md:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Address</label>
+                    <input type="text" value={formData.address} onChange={(e) => setFormData({...formData, address: e.target.value})} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" placeholder="Street, City, State" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Company Name</label>
+                    <input type="text" value={formData.companyName} onChange={(e) => setFormData({...formData, companyName: e.target.value})} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Company Address</label>
+                    <input type="text" value={formData.companyAddress} onChange={(e) => setFormData({...formData, companyAddress: e.target.value})} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Guest Type</label>
+                    <select value={formData.type} onChange={(e) => setFormData({...formData, type: e.target.value})} className="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+                      <option value="Normal">Normal</option>
+                      <option value="VIP">VIP</option>
+                    </select>
+                  </div>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">Loyalty Tier</label>

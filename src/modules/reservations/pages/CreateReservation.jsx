@@ -92,11 +92,15 @@ export default function CreateReservation() {
     setTimeout(() => {
       // Unique across devices: time-based plus random, e.g. RES-MXP3K2A7Q41.
       const newId = `RES-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 1296).toString(36).toUpperCase()}`;
-      const guestName = guests.find(g => g.id === formData.guestId)?.name || "Guest";
-      
+      const guest = guests.find(g => g.id === formData.guestId);
+      const guestName = guest?.name || "Guest";
+
       const newBooking = {
         id: newId,
+        guestId: guest?.id || '',
         guestName: guestName,
+        guestPhone: guest?.phone || '',
+        guestEmail: guest?.email || '',
         checkIn: formData.checkIn || "TBD",
         checkOut: formData.checkOut || "TBD",
         roomType: selectedType?.categoryName || "Unassigned",
@@ -105,6 +109,8 @@ export default function CreateReservation() {
         roomNumber: specificRoom || "Unassigned",
         total: total,
         status: "Confirmed",
+        paymentType: formData.paymentType || "Pay at Hotel",
+        source: "Front Desk",
         bookedOn: new Date().toISOString().split('T')[0],
         guests: formData.adults + formData.extraAdults + formData.children,
         paymentStatus: "Unpaid"

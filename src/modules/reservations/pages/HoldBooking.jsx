@@ -6,10 +6,12 @@ import { newId, usePms } from '../../../store/pmsStore';
 
 export default function HoldBooking() {
   const navigate = useNavigate();
-  const { addBooking } = useGlobalState();
+  const { bookings, addBooking, updateBookingStatus, deleteBooking } = useGlobalState();
   const [guests] = usePms('guests');
   const [roomTypes] = usePms('roomTypes');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const heldBookings = bookings.filter((b) => b.status === 'Booking On Hold' || b.status === 'Pending');
 
   const [formData, setFormData] = useState({
     guestId: '',
@@ -54,7 +56,8 @@ export default function HoldBooking() {
       mealPlan: formData.mealPlan,
       roomNumber: 'Unassigned',
       total,
-      status: 'Pending',
+      status: 'Booking On Hold',
+      paymentType: 'Pay at Hotel',
       bookedOn: new Date().toISOString().split('T')[0],
       guests: formData.adults + formData.extraAdults + formData.children,
       paymentStatus: 'Unpaid',
@@ -180,6 +183,29 @@ export default function HoldBooking() {
             {isSubmitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Clock className="w-4 h-4 mr-2" />}
             Place on Hold
           </button>
+        </div>
+
+        <div className="bg-white rounded-lg shadow-card border border-slate-200 p-5 space-y-3">
+          <h3 className="text-sm font-bold text-slate-900">Held Bookings ({heldBookings.length})</h3>
+          {heldBookings.length === 0 ? (
+            <p className="text-xs text-slate-400">No bookings currently on hold.</p>
+          ) : (
+            <div className="space-y-2 max-h-72 overflow-y-auto">
+              {heldBookings.map((b) => (
+                <div key={b.id} className="p-3 border border-amber-100 bg-amber-50/40 rounded-lg text-xs space-y-1">
+                  <div className="flex justify-between font-bold text-slate-900">
+                    <span>{b.guestName || 'Guest'}</span>
+                    <span>₹{Number(b.total || 0).toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className="text-slate-500">{b.roomType} · {b.checkIn} → {b.checkOut}</div>
+                  <div className="flex gap-2 pt-1">
+                    <button type="button" onClick={() => updateBookingStatus(b.id, 'Confirmed')} className="px-2.5 py-1 bg-emerald-600 text-white rounded font-bold">Confirm</button>
+                    <button type="button" onClick={() => deleteBooking(b.id)} className="px-2.5 py-1 bg-rose-100 text-rose-700 rounded font-bold">Release</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

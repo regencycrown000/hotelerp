@@ -47,6 +47,8 @@ export const KEYS = {
   suppliers: 'pms_suppliers',
   stockMovements: 'pms_stock_movements',
   travelAgents: 'pms_travel_agents',
+  heldOrders: 'pms_held_orders',
+  airbnbConfig: 'pms_airbnb',
 };
 
 const SCOPED_ARRAYS = new Set([
@@ -56,12 +58,31 @@ const SCOPED_ARRAYS = new Set([
   'maintenance', 'activityLogs', 'campaigns', 'paymentOptions', 'addOns',
   'mlos', 'expediaPromotions', 'payments', 'invoices', 'pettyCash',
   'moneyRequests', 'nightAudits', 'cleaningTasks', 'inspections',
-  'lostAndFound', 'suppliers', 'stockMovements', 'travelAgents',
+  'lostAndFound', 'suppliers', 'stockMovements', 'travelAgents', 'heldOrders',
 ]);
 
 const SCOPED_OBJECTS = new Set([
-  'oneClickConfig', 'discountSettings', 'pms_services',
+  'oneClickConfig', 'discountSettings', 'pms_services', 'airbnbConfig',
 ]);
+
+export const BOOKING_STATUSES = [
+  'Confirmed',
+  'Modified',
+  'Cancelled',
+  'Booking On Hold',
+  'Checked-In',
+  'Checked-Out',
+  'Unpaid',
+  'No-Show',
+  'Suspense',
+];
+
+export const PAYMENT_TYPES = [
+  'Prepaid',
+  'Pay at Hotel',
+  'Partially Paid',
+  'Bill To Company',
+];
 
 export const MEAL_PLANS = [
   { code: 'EP', label: 'EP (Room Only)' },
@@ -82,7 +103,7 @@ const ACTIVE_PROP_PREFIX = 'pms_active_property';
 
 // ---------- low-level raw access (unfiltered) ----------
 function defaultFor(name) {
-  return ['rates', 'oneClickConfig', 'discountSettings', 'pms_services'].includes(name) ? {} : [];
+  return ['rates', 'oneClickConfig', 'discountSettings', 'pms_services', 'airbnbConfig'].includes(name) ? {} : [];
 }
 
 export function readRaw(name) {
@@ -138,6 +159,38 @@ export function getUserPropertyIds(user = currentAuthUser()) {
   if (match && Array.isArray(match.propertyIds)) return match.propertyIds;
   if (Array.isArray(user.propertyIds)) return user.propertyIds;
   return [SKYLINE_ID];
+}
+
+// Module privileges set on the In-House Users page. A module is allowed unless it was
+// switched off for this user; admins and users without a PMS user record keep full access.
+export const PRIVILEGE_MODULES = [
+  'Front Desk', 'Bookings', 'Guests & Marketing', 'Room Management', 'Rate Management',
+  'Housekeeping', 'Hotel Details', 'Dining / POS', 'Financial', 'Reports', 'User Management',
+];
+// Sidebar group label -> privilege module.
+export const MODULE_OF_NAV_GROUP = {
+  'FRONT DESK': 'Front Desk',
+  BOOKINGS: 'Bookings',
+  'GUESTS & MARKETING': 'Guests & Marketing',
+  'GUEST EXPERIENCE': 'Guests & Marketing',
+  'ROOM MANAGEMENT': 'Room Management',
+  'RATE MANAGEMENT': 'Rate Management',
+  HOUSEKEEPING: 'Housekeeping',
+  'STAFF APPS': 'Housekeeping',
+  'HOTEL DETAILS': 'Hotel Details',
+  'DINING & AMENITIES': 'Dining / POS',
+  INVENTORY: 'Dining / POS',
+  FINANCIAL: 'Financial',
+  REPORTS: 'Reports',
+  'USER MANAGEMENT': 'User Management',
+  MANAGEMENT: 'User Management',
+};
+
+export function canAccessModule(mod, user = currentAuthUser()) {
+  if (!mod || !user || isAdminUser(user)) return true;
+  const users = readRaw('users');
+  const match = Array.isArray(users) ? users.find((x) => x.email && user.email && x.email.toLowerCase() === user.email.toLowerCase()) : null;
+  return !(match?.privileges && match.privileges[mod] === false);
 }
 
 export function getAllProperties() {

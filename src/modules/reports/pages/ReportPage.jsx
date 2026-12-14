@@ -3,7 +3,7 @@ import { Download } from 'lucide-react';
 import { isoDate, useActiveProperty } from '../../../store/pmsStore';
 import { DataTable, Field, PageHeader, Panel, inputCls } from '../../../components/ui/FormKit';
 import {
-  bookingAnalytics, downloadCsv, loadAll, logReport, occupancyReport, paymentReport, revenueReport, toCsv,
+  bookingAnalytics, downloadCsv, gstReport, loadAll, logReport, occupancyReport, paymentReport, revenueReport, toCsv,
 } from '../reportData';
 
 const inr = (n) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0);
@@ -96,6 +96,22 @@ const REPORTS = {
         tables: [{ rows: r.rows, columns: [
           { key: 'date', label: 'Date' }, { key: 'kind', label: 'Type' }, { key: 'ref', label: 'Reference' }, { key: 'party', label: 'Guest / Room' },
           { key: 'status', label: 'Status' }, { key: 'amount', label: 'Amount', className: 'text-right', render: (x) => inr(x.amount), csv: (x) => x.amount },
+        ] }],
+      };
+    },
+  },
+  gst: {
+    title: 'GST Report', subtitle: 'Taxable value, CGST, SGST, and gross totals for rooms and POS.',
+    build: (all, f, t) => {
+      const r = gstReport(all, f, t);
+      return {
+        stats: [['Taxable value', inr(r.totals.taxable)], ['Total GST', inr(r.totals.tax)], ['Grand total', inr(r.totals.total)]],
+        tables: [{ rows: r.rows, columns: [
+          { key: 'date', label: 'Date' }, { key: 'invoiceNo', label: 'Invoice No' }, { key: 'source', label: 'Source' }, { key: 'party', label: 'Guest / Room' },
+          { key: 'taxable', label: 'Taxable', className: 'text-right', render: (x) => inr(x.taxable), csv: (x) => x.taxable },
+          { key: 'cgst', label: 'CGST', className: 'text-right', render: (x) => inr(x.cgst), csv: (x) => x.cgst },
+          { key: 'sgst', label: 'SGST', className: 'text-right', render: (x) => inr(x.sgst), csv: (x) => x.sgst },
+          { key: 'total', label: 'Total', className: 'text-right', render: (x) => inr(x.total), csv: (x) => x.total },
         ] }],
       };
     },

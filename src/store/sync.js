@@ -17,7 +17,7 @@ const WHOLE = [
   'pms_properties', 'pms_users', 'pms_roles',
   'global_room_types', 'pms_rate_plans', 'pms_rate_seasons', 'pms_discounts', 'pms_ota_discounts',
   'pms_linked_rates', 'pms_discount_settings', 'pms_one_click', 'pms_services',
-  'pms_payment_options', 'pms_addons', 'pms_mlos', 'pms_expedia_promotions',
+  'pms_payment_options', 'pms_addons', 'pms_mlos', 'pms_expedia_promotions', 'pms_airbnb',
 ];
 // Split keys are stored one record per row ("<key>~<id>"), so people editing
 // different records at the same time don't overwrite each other.
@@ -32,6 +32,7 @@ const SPLIT = {
   pms_payments: 'array', pms_invoices: 'array', pms_petty_cash: 'array', pms_money_requests: 'array',
   pms_night_audits: 'array', pms_cleaning_tasks: 'array', pms_inspections: 'array',
   pms_lost_and_found: 'array', pms_suppliers: 'array', pms_stock_movements: 'array', pms_travel_agents: 'array',
+  pms_held_orders: 'array',
 };
 // On a browser's first sync, records that only it has are uploaded for these keys
 // (bookings, guests, orders... made before syncing are all kept). For other keys,

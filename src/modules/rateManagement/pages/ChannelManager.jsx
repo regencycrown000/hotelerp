@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { RefreshCw, Globe, Activity, CheckCircle2, AlertTriangle, DownloadCloud } from 'lucide-react';
-import { usePms } from '../../../store/pmsStore';
+import { RefreshCw, Globe, Activity, CheckCircle2, AlertTriangle, DownloadCloud, MessageSquare, Code } from 'lucide-react';
+import { useActiveProperty, usePms } from '../../../store/pmsStore';
 
 export default function ChannelManager() {
   // --- STATE ---
-  const [, setBookings] = usePms('bookings');
+  const { property } = useActiveProperty();
+  const [roomTypes] = usePms('roomTypes');
+  const [airbnb, setAirbnb] = usePms('airbnbConfig');
+  const [airbnbMsg, setAirbnbMsg] = useState('');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isFetchingBkg, setIsFetchingBkg] = useState(false);
   
@@ -22,33 +25,18 @@ export default function ChannelManager() {
     // Simulating the network delay of hitting the Booking.com Sandbox API
     setTimeout(() => {
       // 2. The "Mock Payload" we pretend we just received from Booking.com
-      const newBookingID = `BKG-${Math.floor(Math.random() * 9000000) + 1000000}`;
-      const mockOTAData = {
-        id: newBookingID,
-        guest: "Alex Johnson (Booking.com)",
-        stayDates: "2026-08-28 to 2026-08-30",
-        room: "Unassigned", // Channel manager bookings often drop in unassigned first
-        total: 10800,
-        status: "Confirmed",
-        source: "Booking.com"
-      };
-
-      // 3. Save to Global State
-      setBookings(prev => [mockOTAData, ...prev]);
-
-      // 4. Log the successful sync event
+      // No OTA connection exists yet, so this only writes a log line. It used to add a fake
+      // "Alex Johnson" booking to the real (synced) bookings.
       const newLog = {
         id: Date.now(),
         ota: 'Booking.com',
         time: new Date().toLocaleString('sv-SE').slice(0, 16), // YYYY-MM-DD HH:mm format
-        message: `New reservation ${newBookingID} received and processed.`,
-        type: 'success'
+        message: 'Test only: no Booking.com connection is set up, so no bookings were fetched.',
+        type: 'warning'
       };
-      
+
       setLogs([newLog, ...logs]);
       setIsFetchingBkg(false);
-      
-      alert(`Success! Booking.com test payload received. Guest Alex Johnson added to Reservations list.`);
     }, 1500);
   };
 
@@ -233,6 +221,86 @@ export default function ChannelManager() {
           </div>
         </div>
 
+      </div>
+
+      {/* AIRBNB CONNECT & MESSAGING + WEBSITE WIDGETS */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">Airbnb Listings & Guest Notes</h3>
+              <p className="text-xs text-slate-500">Mark which {property?.name} room categories are listed on Airbnb, and keep notes on Airbnb guest chats. LuxePMS is not connected to Airbnb: nothing here is sent to or received from Airbnb.</p>
+            </div>
+            <MessageSquare className="w-5 h-5 text-rose-500" />
+          </div>
+
+          <div className="divide-y divide-slate-100 border border-slate-100 rounded-lg">
+            {roomTypes.map((rt) => {
+              const connected = !!airbnb?.connected?.[rt.id];
+              return (
+                <div key={rt.id} className="p-3 flex items-center justify-between text-sm">
+                  <span className="font-medium text-slate-800">{rt.categoryName}</span>
+                  <button
+                    type="button"
+                    onClick={() => setAirbnb({ ...airbnb, connected: { ...(airbnb?.connected || {}), [rt.id]: !connected } })}
+                    className={`px-3 py-1 rounded text-xs font-bold ${connected ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-900 text-white'}`}
+                  >
+                    {connected ? 'Listed on Airbnb' : 'Mark as listed'}
+                  </button>
+                </div>
+              );
+            })}
+            {roomTypes.length === 0 && <div className="p-4 text-xs text-slate-400">No room categories yet.</div>}
+          </div>
+
+          <div className="pt-2 space-y-2">
+            <div className="text-xs font-bold text-slate-600 uppercase">Airbnb Guest Notes</div>
+            <div className="max-h-32 overflow-y-auto space-y-1.5">
+              {(airbnb?.messages || []).map((m, i) => (
+                <div key={i} className="text-xs bg-slate-50 p-2 rounded border border-slate-100 flex justify-between">
+                  <span>{m.text}</span>
+                  <span className="text-slate-400">{m.at?.slice(0, 10)}</span>
+                </div>
+              ))}
+              {!(airbnb?.messages || []).length && <p className="text-xs text-slate-400">No notes yet.</p>}
+            </div>
+            <div className="flex gap-2">
+              <input value={airbnbMsg} onChange={(e) => setAirbnbMsg(e.target.value)} placeholder="Add a note about an Airbnb guest..." className="flex-1 border border-slate-300 rounded px-3 py-1.5 text-xs" />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!airbnbMsg.trim()) return;
+                  setAirbnb({ ...airbnb, messages: [{ text: airbnbMsg.trim(), at: new Date().toISOString() }, ...(airbnb?.messages || [])] });
+                  setAirbnbMsg('');
+                }}
+                className="px-3 py-1.5 bg-rose-500 text-white rounded text-xs font-bold"
+              >
+                Save note
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">Web Check-in for Your Website</h3>
+              <p className="text-xs text-slate-500">Embed code that puts the guest web check-in form on {property?.name}'s website. Guests enter their booking ID and mobile number. (A search and rate widget is not built yet.)</p>
+            </div>
+            <Code className="w-5 h-5 text-[#000082]" />
+          </div>
+          <pre className="bg-slate-900 text-emerald-300 p-4 rounded-lg text-xs overflow-x-auto">{`<iframe\n  src="${window.location.origin}${window.location.pathname}#/web-checkin"\n  title="${property?.name} Web Check-in"\n  width="100%" height="560" style="border:0"\n></iframe>`}</pre>
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard?.writeText(`<iframe src="${window.location.origin}${window.location.pathname}#/web-checkin" title="${property?.name} Web Check-in" width="100%" height="560" style="border:0"></iframe>`);
+              alert('Embed code copied.');
+            }}
+            className="px-4 py-2 bg-[#000082] text-white rounded-lg text-xs font-bold"
+          >
+            Copy Embed Code
+          </button>
+        </div>
       </div>
     </div>
   );

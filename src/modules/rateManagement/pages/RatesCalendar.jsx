@@ -53,7 +53,8 @@ export default function RatesCalendar() {
   const [linkedRates] = usePms('linkedRates');
 
   const activeTypes = types.filter((t) => t.status === 'Active');
-  const [roomTypeId, setRoomTypeId] = useState(activeTypes[0]?.id || types[0]?.id || '');
+  const [roomTypeIdState, setRoomTypeId] = useState('');
+  const roomTypeId = types.some((t) => t.id === roomTypeIdState) ? roomTypeIdState : (activeTypes[0]?.id || types[0]?.id || '');
   const typePlans = plans.filter((p) => p.roomTypeId === roomTypeId);
   const [planIdState, setPlanId] = useState('');
   const planId = typePlans.some((p) => p.id === planIdState) ? planIdState : typePlans[0]?.id || '';

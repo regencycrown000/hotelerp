@@ -8,8 +8,9 @@ import {
   ChevronDown, ChevronRight, Coffee, Smartphone, Sparkles
 } from 'lucide-react';
 import clsx from 'clsx';
+import { MODULE_OF_NAV_GROUP, canAccessModule, usePms } from '../../store/pmsStore';
 
-const navGroups = [
+export const navGroups = [
   {
     label: 'FRONT DESK',
     icon: ConciergeBell,
@@ -139,6 +140,7 @@ const navGroups = [
       { name: 'Booking Analytics', path: '/reports/booking-analytics' },
       { name: 'Administration Report', path: '/reports/administration' },
       { name: 'Payment Report', path: '/reports/payment' },
+      { name: 'GST Report', path: '/reports/gst' },
       { name: 'Credit Report', path: '/reservations/credit' },
     ]
   },
@@ -177,8 +179,21 @@ const navGroups = [
   }
 ];
 
+// Privilege module a page belongs to (null for pages outside the menu, and the Dashboard).
+export function moduleForPath(pathname) {
+  if (pathname === '/dashboard') return null;
+  for (const g of navGroups) {
+    if (g.items.some((i) => pathname === i.path || pathname.startsWith(`${i.path}/`))) return MODULE_OF_NAV_GROUP[g.label] || null;
+  }
+  return null;
+}
+
 export default function Sidebar({ isCollapsed, isMobileOpen, setMobileOpen }) {
   const location = useLocation();
+  usePms('users'); // re-render when privileges change
+  const visibleGroups = navGroups
+    .map((g) => ({ ...g, items: canAccessModule(MODULE_OF_NAV_GROUP[g.label]) ? g.items : g.items.filter((i) => i.path === '/dashboard') }))
+    .filter((g) => g.items.length);
   const [expandedGroups, setExpandedGroups] = useState({});
 
   // Auto-expand group if a child route is active
@@ -234,7 +249,7 @@ export default function Sidebar({ isCollapsed, isMobileOpen, setMobileOpen }) {
         </div>
         
         <nav className="flex-1 overflow-y-auto py-6 px-4 custom-scrollbar pb-24 space-y-1">
-          {navGroups.map((group) => {
+          {visibleGroups.map((group) => {
             const isExpanded = expandedGroups[group.label];
             const hasActiveChild = group.items.some(item => location.pathname === item.path || location.pathname.startsWith(`${item.path}/`));
 
