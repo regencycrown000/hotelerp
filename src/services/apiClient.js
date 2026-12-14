@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'https://www.starhorizonarabia.com/hotel/api',
+  baseURL: import.meta.env.VITE_API_BASE_URL || 'https://luxepms-api.luxepms-api.workers.dev',
   headers: {
     'Content-Type': 'application/json',
   },
