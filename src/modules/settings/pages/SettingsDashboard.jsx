@@ -1,39 +1,60 @@
 import { useState, useEffect } from 'react';
-import { Loader2, Save, Building2, Calculator, Clock, CheckCircle2 } from 'lucide-react';
-import { managementService } from '../../../services/managementService';
+import { Save, Building2, Calculator, Clock, CheckCircle2 } from 'lucide-react';
+import { useActiveProperty, usePms } from '../../../store/pmsStore';
+
+// Settings for the selected hotel, stored on that hotel's record (the same record Hotel
+// Details edits). Tax rates and operations options live under property.settings.
+const toForm = (p) => ({
+  property: { hotelName: p?.name || '', email: p?.email || '', phone: p?.phone || '', address: p?.address || '' },
+  financial: {
+    currency: p?.currency || 'INR',
+    gstNumber: p?.gstin || '',
+    roomTaxRate: p?.settings?.roomTaxRate ?? 12,
+    foodTaxRate: p?.settings?.foodTaxRate ?? 5,
+  },
+  operations: {
+    timezone: p?.timezone || 'Asia/Kolkata',
+    checkInTime: p?.checkInTime || '12:00',
+    checkOutTime: p?.checkOutTime || '11:00',
+    nightAuditWarning: !!p?.settings?.nightAuditWarning,
+  },
+});
 
 export default function SettingsDashboard() {
+  const { property, propertyId } = useActiveProperty();
+  const [, setProperties] = usePms('properties');
   const [activeTab, setActiveTab] = useState('property');
-  const [settings, setSettings] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
+  const [settings, setSettings] = useState(() => toForm(property));
+  const [savedMsg, setSavedMsg] = useState('');
 
-  useEffect(() => {
-    const fetchSettings = async () => {
-      try {
-        setIsLoading(true);
-        const data = await managementService.getSettings();
-        setSettings(data);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchSettings();
-  }, []);
+  // Reload when another hotel is selected (or the hotel record changes on another device).
+  const propertyKey = JSON.stringify(property || {}); // the hook returns a fresh object each render
+  useEffect(() => { setSettings(toForm(property)); }, [propertyId, propertyKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleSave = async (e) => {
+  const handleSave = (e) => {
     e.preventDefault();
-    setIsSaving(true);
-    try {
-      await managementService.updateSettings(settings);
-      alert('System settings updated securely!');
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      setIsSaving(false);
-    }
+    const name = settings.property.hotelName.trim();
+    if (!name) return alert('Hotel name is required.');
+    const num = (v, d) => (Number.isFinite(Number(v)) && v !== '' ? Number(v) : d);
+    setProperties((prev) => prev.map((p) => (p.id === propertyId ? {
+      ...p,
+      name,
+      email: settings.property.email.trim(),
+      phone: settings.property.phone.trim(),
+      address: settings.property.address.trim(),
+      gstin: settings.financial.gstNumber.trim().toUpperCase(),
+      timezone: settings.operations.timezone,
+      checkInTime: settings.operations.checkInTime,
+      checkOutTime: settings.operations.checkOutTime,
+      settings: {
+        ...(p.settings || {}),
+        roomTaxRate: num(settings.financial.roomTaxRate, 12),
+        foodTaxRate: num(settings.financial.foodTaxRate, 5),
+        nightAuditWarning: !!settings.operations.nightAuditWarning,
+      },
+    } : p)));
+    setSavedMsg(`Settings saved for ${name}.`);
+    setTimeout(() => setSavedMsg(''), 3000);
   };
 
   const handleInputChange = (category, field, value) => {
@@ -46,8 +67,8 @@ export default function SettingsDashboard() {
     }));
   };
 
-  if (isLoading || !settings) {
-    return <div className="flex justify-center p-24 text-[#000082]"><Loader2 className="w-10 h-10 animate-spin" /></div>;
+  if (!property?.id) {
+    return <div className="max-w-xl mx-auto mt-16 p-8 bg-white border border-slate-200 rounded-xl text-center text-sm text-slate-500">Select a hotel to see its settings.</div>;
   }
 
   return (
@@ -56,14 +77,14 @@ export default function SettingsDashboard() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">System Settings</h1>
-          <p className="text-sm text-slate-500 mt-1">Configure global property details, taxation rules, and operational defaults.</p>
+          <p className="text-sm text-slate-500 mt-1">Details, taxes and operational defaults for {property.name}.</p>
+          {savedMsg && <p className="text-xs font-bold text-emerald-600 mt-1 flex items-center"><CheckCircle2 className="w-3.5 h-3.5 mr-1" /> {savedMsg}</p>}
         </div>
         <button 
           onClick={handleSave}
-          disabled={isSaving}
           className="flex items-center px-6 py-2.5 bg-[#000082] text-white rounded-lg text-sm font-bold hover:bg-blue-900 transition-colors shadow-md disabled:opacity-50"
         >
-          {isSaving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Save className="w-4 h-4 mr-2" />} 
+          <Save className="w-4 h-4 mr-2" />
           Save Configurations
         </button>
       </div>
@@ -128,7 +149,7 @@ export default function SettingsDashboard() {
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Default Currency</label>
                   <input type="text" disabled value={settings.financial.currency} className="w-full border border-slate-200 bg-slate-50 text-slate-500 rounded-lg px-4 py-2.5 text-sm cursor-not-allowed" />
-                  <p className="text-[10px] text-slate-400 mt-1">Currency is locked to INR system-wide.</p>
+                  <p className="text-[10px] text-slate-400 mt-1">Change the currency in Properties.</p>
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">GST Registration Number</label>
