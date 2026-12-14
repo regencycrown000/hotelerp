@@ -1,0 +1,56 @@
+export const guestsMockData = {
+  guests: [
+    {
+      id: 'G-1001',
+      firstName: 'John',
+      lastName: 'Smith',
+      email: 'john.smith@example.com',
+      phone: '+1 (555) 123-4567',
+      status: 'In-House',
+      totalStays: 4,
+      lifetimeValue: 1250.00,
+      loyaltyTier: 'Gold',
+      lastVisit: '2026-08-15',
+    },
+    {
+      id: 'G-1002',
+      firstName: 'Sarah',
+      lastName: 'Ahmed',
+      email: 'sarah.a@example.com',
+      phone: '+44 20 7123 4567',
+      status: 'Arriving Today',
+      totalStays: 1,
+      lifetimeValue: 450.00,
+      loyaltyTier: 'Silver',
+      lastVisit: 'N/A',
+    },
+    {
+      id: 'G-1003',
+      firstName: 'Michael',
+      lastName: 'Lee',
+      email: 'm.lee@business.com',
+      phone: '+1 (555) 987-6543',
+      status: 'Past Guest',
+      totalStays: 12,
+      lifetimeValue: 5400.00,
+      loyaltyTier: 'Platinum',
+      lastVisit: '2026-07-22',
+    },
+    {
+      id: 'G-1004',
+      firstName: 'Emma',
+      lastName: 'Thomas',
+      email: 'emma.t@example.com',
+      phone: '+1 (555) 456-7890',
+      status: 'Past Guest',
+      totalStays: 2,
+      lifetimeValue: 850.00,
+      loyaltyTier: 'Member',
+      lastVisit: '2026-08-10',
+    }
+  ],
+  stayHistory: [
+    { id: 'RES-8821', room: '204', checkIn: '2026-08-15', checkOut: '2026-08-20', status: 'In-House', total: 650.00 },
+    { id: 'RES-7432', room: '305', checkIn: '2026-02-10', checkOut: '2026-02-14', status: 'Completed', total: 600.00 },
+  ]
+};
