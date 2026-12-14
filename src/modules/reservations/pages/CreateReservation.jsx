@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Save, ArrowLeft, Loader2, Calendar, Users, Tag, PlusCircle, UserPlus } from 'lucide-react';
 import { useGlobalState } from '../../../context/GlobalStateContext';
-import { datesBetween, getRate, usePms } from '../../../store/pmsStore';
+import { datesBetween, getRate, stayRestriction, usePms } from '../../../store/pmsStore';
 
 export default function CreateReservation() {
   const navigate = useNavigate();
@@ -86,6 +86,8 @@ export default function CreateReservation() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const blocked = stayRestriction(formData.roomTypeId, formData.checkIn, formData.checkOut);
+    if (blocked && !window.confirm(`${blocked}\n\nBook anyway?`)) return;
     setIsSubmitting(true);
     
     // Simulate API delay

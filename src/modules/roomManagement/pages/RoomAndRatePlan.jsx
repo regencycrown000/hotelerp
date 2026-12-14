@@ -55,7 +55,7 @@ export default function RoomAndRatePlan() {
             <Plus className="w-4 h-4 mr-1.5" /> Create Room Category
           </button>
         </div>
-        <CategoryTable onCreate={() => setShowCatModal(true)} />
+        <CategoryTable onCreate={() => setShowCatModal(true)} showAirbnb />
       </div>
 
       <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">

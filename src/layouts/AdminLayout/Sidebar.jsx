@@ -40,7 +40,7 @@ export const navGroups = [
       { name: 'Guest Directory', path: '/guests/directory' },
       { name: 'CRM', path: '/guests/crm' },
       { name: 'Campaigns Dashboard', path: '/campaigns/dashboard' },
-      { name: 'Create Campaign', path: '/campaigns/create' },
+      { name: 'Newsletter Builder', path: '/campaigns/create' },
     ]
   },
   {

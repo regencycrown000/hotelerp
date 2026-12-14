@@ -1,11 +1,13 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, KeyRound, Loader2 } from 'lucide-react';
 import apiClient from '../../../services/apiClient';
 
 // Public page for guests (no login). The server checks the booking ID against the mobile
 // number on the booking and saves the arrival time and ID details to the booking.
 export default function WebCheckIn() {
-  const [bookingId, setBookingId] = useState('');
+  const [params] = useSearchParams();
+  const [bookingId, setBookingId] = useState(params.get('b') || '');
   const [mobile, setMobile] = useState('');
   const [eta, setEta] = useState('14:00');
   const [idType, setIdType] = useState('Aadhaar');

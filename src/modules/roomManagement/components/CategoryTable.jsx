@@ -16,11 +16,21 @@ export const StatusPill = ({ value, onClick }) => (
 );
 
 // The room categories table shared by Room Types and Room & Rate Plan.
-export default function CategoryTable({ onCreate }) {
+export default function CategoryTable({ onCreate, showAirbnb = false }) {
   const [types, setTypes] = usePms('roomTypes');
   const [rooms] = usePms('rooms');
   const [plans, setPlans] = usePms('ratePlans');
-  const [modal, setModal] = useState(null); // { kind: 'view'|'edit'|'hk', category }
+  const [modal, setModal] = useState(null); // { kind: 'view'|'edit'|'hk'|'airbnb', category }
+  const [airbnb, setAirbnb] = usePms('airbnbConfig');
+  const [listingUrl, setListingUrl] = useState('');
+  const listingOf = (cat) => (airbnb?.connected?.[cat.id] === false ? null : airbnb?.listings?.[cat.id] || (airbnb?.connected?.[cat.id] ? { url: '' } : null));
+  const saveListing = (cat, url) => setAirbnb((prev) => {
+    const listings = { ...(prev?.listings || {}) };
+    const connected = { ...(prev?.connected || {}) };
+    if (url === null) { delete listings[cat.id]; connected[cat.id] = false; }
+    else { listings[cat.id] = { url, linkedAt: new Date().toISOString() }; connected[cat.id] = true; }
+    return { ...(prev || {}), listings, connected };
+  });
 
   const sorted = [...types].sort((a, b) => a.priority - b.priority || a.categoryName.localeCompare(b.categoryName));
   const toggle = (cat, field) => saveRoomType({ ...cat, [field]: cat[field] === 'Active' ? 'Inactive' : 'Active' });
@@ -66,6 +76,7 @@ export default function CategoryTable({ onCreate }) {
               <th className="px-3 py-3 font-bold text-right">Default Rate</th>
               <th className="px-3 py-3 font-bold text-center">Status</th>
               <th className="px-3 py-3 font-bold text-center">Meta Status</th>
+              {showAirbnb && <th className="px-3 py-3 font-bold text-center">Airbnb</th>}
               <th className="px-3 py-3 font-bold text-center">Action</th>
             </tr>
           </thead>
@@ -86,6 +97,17 @@ export default function CategoryTable({ onCreate }) {
                   <td className="px-3 py-3 text-right font-medium">₹{cat.baseRate.toLocaleString('en-IN')}</td>
                   <td className="px-3 py-3 text-center"><StatusPill value={cat.status} onClick={() => toggle(cat, 'status')} /></td>
                   <td className="px-3 py-3 text-center"><StatusPill value={cat.metaStatus} onClick={() => toggle(cat, 'metaStatus')} /></td>
+                  {showAirbnb && (
+                    <td className="px-3 py-3 text-center">
+                      <button
+                        onClick={() => { setListingUrl(listingOf(cat)?.url || ''); setModal({ kind: 'airbnb', category: cat }); }}
+                        className={`px-2 py-1 rounded text-xs font-bold whitespace-nowrap ${listingOf(cat) ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-500 text-white hover:bg-rose-600'}`}
+                        title={listingOf(cat)?.url || 'Link this category to its Airbnb listing'}
+                      >
+                        {listingOf(cat) ? 'Connected' : 'Connect'}
+                      </button>
+                    </td>
+                  )}
                   <td className="px-3 py-3">
                     <div className="flex items-center justify-center gap-1.5">
                       <button onClick={() => setModal({ kind: 'view', category: cat })} className="p-1.5 text-slate-500 border border-slate-200 rounded hover:bg-slate-100" title="View"><Eye className="w-3.5 h-3.5" /></button>
@@ -102,6 +124,42 @@ export default function CategoryTable({ onCreate }) {
           </tbody>
         </table>
       </div>
+      {modal?.kind === 'airbnb' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="bg-white rounded-xl w-full max-w-md shadow-2xl p-5 space-y-4">
+            <h3 className="text-sm font-bold text-slate-900">Airbnb · {modal.category.categoryName}</h3>
+            <p className="text-xs text-slate-500">
+              Paste this category's Airbnb listing link to mark it connected. LuxePMS does not have Airbnb API access, so rates and
+              availability are not pushed to Airbnb automatically; update them in Airbnb too.
+            </p>
+            <input
+              value={listingUrl}
+              onChange={(e) => setListingUrl(e.target.value)}
+              placeholder="https://www.airbnb.co.in/rooms/..."
+              className="w-full border border-slate-300 rounded px-3 py-2 text-sm"
+            />
+            <div className="flex justify-between gap-2">
+              {listingOf(modal.category) ? (
+                <button onClick={() => { saveListing(modal.category, null); setModal(null); }} className="px-3 py-2 text-xs font-bold text-rose-600 border border-rose-200 rounded">Disconnect</button>
+              ) : <span />}
+              <div className="flex gap-2">
+                <button onClick={() => setModal(null)} className="px-3 py-2 text-xs font-bold text-slate-600 border border-slate-200 rounded">Cancel</button>
+                <button
+                  onClick={() => {
+                    const url = listingUrl.trim();
+                    if (!/^https?:\/\/([a-z0-9-]+\.)*airbnb\.[a-z.]+\//i.test(url)) return alert('Enter the Airbnb listing link (it starts with https://www.airbnb.).');
+                    saveListing(modal.category, url);
+                    setModal(null);
+                  }}
+                  className="px-3 py-2 text-xs font-bold text-white bg-rose-500 rounded"
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       {modal?.kind === 'hk' && <HkNumberModal category={modal.category} onClose={() => setModal(null)} />}
       {(modal?.kind === 'view' || modal?.kind === 'edit') && (
         <RoomCategoryModal category={modal.category} mode={modal.kind} onClose={() => setModal(null)} />

@@ -86,6 +86,7 @@ import CreateCampaign from '../modules/campaigns/pages/CreateCampaign';
 import ChannelManager from '../modules/rateManagement/pages/ChannelManager';
 import GuestDashboard from '../modules/guestPortal/pages/GuestDashboard';
 import WebCheckIn from '../modules/guestPortal/pages/WebCheckIn';
+import HotelWidget from '../modules/guestPortal/pages/HotelWidget';
 import GuestFoodOrder from '../modules/guestPortal/pages/GuestFoodOrder';
 import GuestBill from '../modules/guestPortal/pages/GuestBill';
 import GuestRequests from '../modules/guestPortal/pages/GuestRequests';
@@ -116,6 +117,14 @@ const router = createHashRouter([
   {
     path: '/web-checkin',
     element: <WebCheckIn />
+  },
+  {
+    path: '/widget/search',
+    element: <HotelWidget mode="search" />
+  },
+  {
+    path: '/widget/rates',
+    element: <HotelWidget mode="rates" />
   },
   {
     path: '/housekeeping-app',

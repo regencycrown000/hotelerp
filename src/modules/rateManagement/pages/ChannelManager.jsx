@@ -284,22 +284,30 @@ export default function ChannelManager() {
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-base font-bold text-slate-900">Web Check-in for Your Website</h3>
-              <p className="text-xs text-slate-500">Embed code that puts the guest web check-in form on {property?.name}'s website. Guests enter their booking ID and mobile number. (A search and rate widget is not built yet.)</p>
+              <h3 className="text-base font-bold text-slate-900">Widgets for {property?.name}'s Website</h3>
+              <p className="text-xs text-slate-500">Paste these into the hotel website. They show live rates, free rooms and MLOS/stop-sell from LuxePMS for this hotel only.</p>
             </div>
             <Code className="w-5 h-5 text-[#000082]" />
           </div>
-          <pre className="bg-slate-900 text-emerald-300 p-4 rounded-lg text-xs overflow-x-auto">{`<iframe\n  src="${window.location.origin}${window.location.pathname}#/web-checkin"\n  title="${property?.name} Web Check-in"\n  width="100%" height="560" style="border:0"\n></iframe>`}</pre>
-          <button
-            type="button"
-            onClick={() => {
-              navigator.clipboard?.writeText(`<iframe src="${window.location.origin}${window.location.pathname}#/web-checkin" title="${property?.name} Web Check-in" width="100%" height="560" style="border:0"></iframe>`);
-              alert('Embed code copied.');
-            }}
-            className="px-4 py-2 bg-[#000082] text-white rounded-lg text-xs font-bold"
-          >
-            Copy Embed Code
-          </button>
+          {[
+            { label: 'Search widget (dates, prices, free rooms)', path: `widget/search?hotel=${encodeURIComponent(property?.code || '')}`, height: 520 },
+            { label: "Rate widget (tonight's rates)", path: `widget/rates?hotel=${encodeURIComponent(property?.code || '')}`, height: 320 },
+            { label: 'Web check-in (guests enter booking ID and mobile)', path: 'web-checkin', height: 560 },
+          ].map((w) => {
+            const code = `<iframe src="${window.location.origin}${window.location.pathname}#/${w.path}" title="${property?.name} ${w.label.split(' (')[0]}" width="100%" height="${w.height}" style="border:0"></iframe>`;
+            return (
+              <div key={w.path} className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700">{w.label}</span>
+                  <div className="flex gap-2">
+                    <a href={`#/${w.path}`} target="_blank" rel="noreferrer" className="text-xs font-bold text-slate-500 hover:underline">Preview</a>
+                    <button type="button" onClick={() => { navigator.clipboard?.writeText(code); alert('Embed code copied.'); }} className="text-xs font-bold text-[#000082] hover:underline">Copy</button>
+                  </div>
+                </div>
+                <pre className="bg-slate-900 text-emerald-300 p-3 rounded-lg text-[11px] overflow-x-auto whitespace-pre-wrap break-all">{code}</pre>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

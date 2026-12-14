@@ -1,120 +1,68 @@
-import { useState, useEffect } from 'react';
-import { Megaphone, Image as ImageIcon, Layout, Plus, Loader2, Calendar } from 'lucide-react';
-import { campaignService } from '../../../services/campaignService';
+import { useNavigate } from 'react-router-dom';
+import { Copy, Download, Edit, Mail, Plus, Trash2 } from 'lucide-react';
+import { newId, useActiveProperty, usePms } from '../../../store/pmsStore';
+import { downloadFile, newsletterHtml } from '../newsletter';
 
+// Newsletters and campaigns for the selected hotel.
 export default function CampaignList() {
-  const [campaigns, setCampaigns] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const navigate = useNavigate();
+  const { property } = useActiveProperty();
+  const [campaigns, setCampaigns] = usePms('campaigns');
+  const list = [...campaigns].sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
 
-  useEffect(() => {
-    const fetchCampaigns = async () => {
-      try {
-        const liveData = await campaignService.getAllCampaigns();
-        setCampaigns(liveData);
-      } catch (err) {
-        setError(err.message);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchCampaigns();
-  }, []);
+  const duplicate = (c) => setCampaigns((prev) => [{ ...c, id: newId('CMP'), title: `${c.title} (copy)`, status: 'Draft', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }, ...prev]);
+  const remove = (c) => { if (window.confirm(`Delete "${c.title}"?`)) setCampaigns((prev) => prev.filter((x) => x.id !== c.id)); };
+  const markSent = (c) => setCampaigns((prev) => prev.map((x) => (x.id === c.id ? { ...x, status: 'Sent', sentAt: new Date().toISOString() } : x)));
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="max-w-6xl mx-auto space-y-6">
+      <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Brand & Campaigns</h1>
-          <p className="text-sm text-slate-500 mt-1">Manage promotional rollouts, premium package photography, and mockup designs.</p>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Campaigns & Newsletters</h1>
+          <p className="text-sm text-slate-500 mt-1">Newsletters for {property?.name}.</p>
         </div>
-        <button className="flex items-center px-4 py-2 bg-brand-600 rounded-md text-sm font-medium text-white hover:bg-brand-700 shadow-sm transition-colors">
-          <Plus className="w-4 h-4 mr-2" /> New Campaign
+        <button onClick={() => navigate('/campaigns/create')} className="flex items-center px-4 py-2 bg-[#000082] rounded-md text-sm font-bold text-white">
+          <Plus className="w-4 h-4 mr-1.5" /> New newsletter
         </button>
       </div>
 
-      {/* Brand Assets Quick-Access Section */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-5 flex items-center hover:shadow-md transition-shadow cursor-pointer">
-          <div className="w-12 h-12 rounded-full bg-indigo-50 flex items-center justify-center text-indigo-600 mr-4">
-            <ImageIcon className="w-6 h-6" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">Package Photography</h3>
-            <p className="text-xs text-slate-500 mt-0.5">Upload and manage high-res images for offers.</p>
-          </div>
-        </div>
-        
-        <div className="bg-white rounded-lg shadow-sm border border-slate-200 p-5 flex items-center hover:shadow-md transition-shadow cursor-pointer">
-          <div className="w-12 h-12 rounded-full bg-pink-50 flex items-center justify-center text-pink-600 mr-4">
-            <Layout className="w-6 h-6" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">Product Mockups</h3>
-            <p className="text-xs text-slate-500 mt-0.5">Organize visual designs for email and social layouts.</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Active Campaigns Table */}
-      <div className="bg-white rounded-lg shadow-sm border border-slate-200 overflow-hidden mt-6">
-        <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center">
-          <Megaphone className="w-4 h-4 text-slate-400 mr-2" />
-          <h2 className="text-sm font-bold text-slate-700">Active Marketing Campaigns</h2>
-        </div>
-        
-        {isLoading ? (
-          <div className="p-12 flex justify-center text-brand-600">
-             <Loader2 className="w-8 h-8 animate-spin" />
-          </div>
-        ) : error ? (
-          <div className="p-6 text-center text-red-500 bg-red-50">{error}</div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200">
-              <thead className="bg-white">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Campaign Title</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Type</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Timeline</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Budget</th>
-                  <th className="px-6 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Status</th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-slate-100">
-                {campaigns.map((campaign) => (
-                  <tr key={campaign.id} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-bold text-slate-900">{campaign.title}</div>
-                      <div className="text-xs text-slate-500 mt-0.5">Target: {campaign.target_audience}</div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-600">
-                      {campaign.type}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center text-sm text-slate-600">
-                        <Calendar className="w-3 h-3 mr-2 text-slate-400" />
-                        {campaign.start_date} <span className="mx-1 text-slate-400">-</span> {campaign.end_date}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900">
-                      ${parseFloat(campaign.budget).toFixed(2)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
-                        campaign.status === 'Active' ? 'bg-green-100 text-green-800' : 
-                        campaign.status === 'Completed' ? 'bg-slate-100 text-slate-800' : 
-                        'bg-amber-100 text-amber-800'
-                      }`}>
-                        {campaign.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+      <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <table className="w-full text-sm">
+          <thead className="bg-slate-50 text-xs text-slate-500 uppercase">
+            <tr>
+              <th className="p-3 text-left">Newsletter</th>
+              <th className="p-3 text-left">Audience</th>
+              <th className="p-3 text-left">Status</th>
+              <th className="p-3 text-left">Updated</th>
+              <th className="p-3" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {list.map((c) => (
+              <tr key={c.id} className="hover:bg-slate-50">
+                <td className="p-3">
+                  <div className="font-bold text-slate-900">{c.title || '(untitled)'}</div>
+                  <div className="text-xs text-slate-500">{c.subject || (c.blocks ? '' : c.type || '')}</div>
+                </td>
+                <td className="p-3 text-slate-600">{c.audience || c.targetAudience || '-'}</td>
+                <td className="p-3">
+                  <span className={`px-2 py-0.5 rounded text-xs font-bold ${c.status === 'Sent' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{c.status || 'Draft'}</span>
+                </td>
+                <td className="p-3 text-slate-500 text-xs">{String(c.updatedAt || c.createdAt || '').slice(0, 10) || '-'}</td>
+                <td className="p-3">
+                  <div className="flex justify-end gap-1">
+                    {c.blocks && <button title="Edit" onClick={() => navigate(`/campaigns/create?id=${encodeURIComponent(c.id)}`)} className="p-1.5 rounded hover:bg-slate-100 text-blue-600"><Edit className="w-4 h-4" /></button>}
+                    {c.blocks && <button title="Download HTML" onClick={() => downloadFile(`${(c.title || 'newsletter').replace(/[^\w-]+/g, '_')}.html`, newsletterHtml(c, property))} className="p-1.5 rounded hover:bg-slate-100 text-slate-600"><Download className="w-4 h-4" /></button>}
+                    {c.status !== 'Sent' && <button title="Mark as sent" onClick={() => markSent(c)} className="p-1.5 rounded hover:bg-slate-100 text-emerald-600"><Mail className="w-4 h-4" /></button>}
+                    <button title="Duplicate" onClick={() => duplicate(c)} className="p-1.5 rounded hover:bg-slate-100 text-slate-600"><Copy className="w-4 h-4" /></button>
+                    <button title="Delete" onClick={() => remove(c)} className="p-1.5 rounded hover:bg-rose-50 text-rose-600"><Trash2 className="w-4 h-4" /></button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {!list.length && <tr><td colSpan={5} className="p-10 text-center text-slate-400">No newsletters yet for this hotel.</td></tr>}
+          </tbody>
+        </table>
       </div>
     </div>
   );

@@ -23,7 +23,7 @@ export default function HousekeepingSetup() {
       roomTypes.map((rt) => ({
         categoryId: rt.id,
         categoryName: rt.categoryName,
-        checklist: rt.hkChecklist || [],
+        assignedItems: Array.isArray(rt.hkChecklist) ? rt.hkChecklist : [],
       }))
     );
   }, [roomTypes]);
@@ -68,10 +68,10 @@ export default function HousekeepingSetup() {
 
   const handleSave = () => {
     setIsSaving(true);
-    const byId = new Map(roomMappings.map((m) => [m.categoryId, m.checklist]));
-    setRoomTypes(roomTypes.map((rt) => ({ ...rt, hkChecklist: byId.get(rt.id) || [] })));
+    const byId = new Map(roomMappings.map((m) => [m.categoryId, m.assignedItems]));
+    setRoomTypes((prev) => prev.map((rt) => (byId.has(rt.id) ? { ...rt, hkChecklist: byId.get(rt.id) } : rt)));
     setIsSaving(false);
-    alert('Mappings successfully saved!');
+    alert('Housekeeping checklists saved for this hotel.');
   };
 
   const filteredMasterList = masterList.filter(item => 

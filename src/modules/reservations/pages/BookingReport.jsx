@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Download, FileText, ChevronDown, Eye, Send, ClipboardList, History,
-  Upload, Trash2, Edit, LogOut, Printer, X, CheckSquare
+  Upload, Trash2, Edit, LogOut, Printer, X, CheckSquare, Link2
 } from 'lucide-react';
 import {
   BOOKING_STATUSES, PAYMENT_TYPES, defaultHkLabel, isoDate, useActiveProperty, usePms, withHkStatus
@@ -129,6 +129,12 @@ export default function BookingReport() {
     setBookings((prev) => prev.map((x) => (x.id === b.id ? appendLog({ ...x, status: 'Checked-Out' }, 'Checked out from Booking Report') : x)));
   };
 
+  const webCheckInLink = (b) => `${window.location.origin}${window.location.pathname}#/web-checkin?b=${encodeURIComponent(b.id)}`;
+  const copyWebCheckIn = (b) => {
+    navigator.clipboard?.writeText(webCheckInLink(b));
+    alert(`Web check-in link for ${displayId(b)} copied. The guest also needs the mobile number on the booking.`);
+  };
+
   // Opens WhatsApp with the voucher text so staff can send it; nothing is sent automatically.
   const handleResendVoucher = (b) => {
     const phone = String(b.guestPhone || b.phone || '').replace(/\D/g, '');
@@ -140,7 +146,7 @@ export default function BookingReport() {
       `Check-in: ${checkIn || '-'}  Check-out: ${checkOut || '-'}`,
       `Room: ${roomLabel(b.roomNumber || b.room)}${b.roomType ? ` (${b.roomType})` : ''}`,
       `Total: Rs ${Number(b.total || 0).toLocaleString('en-IN')}`,
-      `Web check-in: ${window.location.origin}${window.location.pathname}#/web-checkin`,
+      `Web check-in: ${webCheckInLink(b)}`,
     ].join('\n');
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
     setWhatsappLogs((prev) => [
@@ -423,6 +429,7 @@ export default function BookingReport() {
                       <div className="inline-flex items-center gap-1">
                         <button title="View/Download Voucher" onClick={() => setModal({ type: 'voucher', booking: b })} className="p-1 hover:bg-slate-100 rounded text-slate-600"><FileText className="w-3.5 h-3.5" /></button>
                         <button title="Send Voucher on WhatsApp" onClick={() => handleResendVoucher(b)} className="p-1 hover:bg-slate-100 rounded text-emerald-600"><Send className="w-3.5 h-3.5" /></button>
+                        <button title="Copy Web Check-in Link" onClick={() => copyWebCheckIn(b)} className="p-1 hover:bg-slate-100 rounded text-indigo-600"><Link2 className="w-3.5 h-3.5" /></button>
                         <button title="View Check-in Form" onClick={() => setModal({ type: 'checkin', booking: b })} className="p-1 hover:bg-slate-100 rounded text-indigo-600"><ClipboardList className="w-3.5 h-3.5" /></button>
                         <button title="Booking Detail" onClick={() => navigate(`/reservations/${b.id}`)} className="p-1 hover:bg-slate-100 rounded text-blue-600"><Eye className="w-3.5 h-3.5" /></button>
                         <button title="Booking Logs" onClick={() => setModal({ type: 'logs', booking: b })} className="p-1 hover:bg-slate-100 rounded text-slate-600"><History className="w-3.5 h-3.5" /></button>

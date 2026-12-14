@@ -477,6 +477,21 @@ export function mergeRates(rates, patch) {
   return next;
 }
 
+// Why a stay can't be booked under the active hotel's MLOS / Stop Sell rules, or null.
+export function stayRestriction(categoryId, checkIn, checkOut) {
+  if (!checkIn || !checkOut || checkOut <= checkIn) return null;
+  const rules = (read('mlos') || []).filter((r) => r && (r.categoryId === 'ALL' || r.categoryId === categoryId));
+  const nights = Math.round((new Date(checkOut) - new Date(checkIn)) / 86400000);
+  for (let d = new Date(checkIn); isoDate(d) < checkOut; d.setDate(d.getDate() + 1)) {
+    const day = isoDate(d);
+    const stop = rules.find((r) => r.type === 'Stop Sell' && r.from <= day && day <= r.to);
+    if (stop) return `Stop sell is on for ${day}${stop.note ? ` (${stop.note})` : ''}.`;
+  }
+  const min = Math.max(0, ...rules.filter((r) => r.type === 'MLOS' && r.from <= checkIn && checkIn <= r.to).map((r) => r.minNights || 1));
+  if (nights < min) return `Arrivals on ${checkIn} need at least ${min} nights (this stay is ${nights}).`;
+  return null;
+}
+
 export function logRateChange(action, details) {
   const logs = read('rateLogs');
   write('rateLogs', [{ id: newId('RL'), at: new Date().toISOString(), action, details }, ...logs].slice(0, 500));
