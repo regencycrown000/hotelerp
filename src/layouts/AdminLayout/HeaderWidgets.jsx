@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { IndianRupee, MessageCircle, Package } from 'lucide-react';
 import { getRate, isoDate, usePms } from '../../store/pmsStore';
+import { getSyncStatus, STATUS_EVENT } from '../../store/sync';
 
 function Popover({ icon: Icon, label, badge, children, width = 'w-80' }) {
   const [open, setOpen] = useState(false);
@@ -118,5 +119,28 @@ export function ServicesWidget() {
         <p className="text-[11px] text-slate-400 pt-1">Enter each renewal date; services due within 15 days are flagged.</p>
       </div>
     </Popover>
+  );
+}
+
+const SYNC_LABEL = {
+  synced: { text: 'Saved', cls: 'bg-emerald-500', title: 'Room & rate changes are saved to the server.' },
+  syncing: { text: 'Saving…', cls: 'bg-amber-400', title: 'Sending changes to the server.' },
+  offline: { text: 'Offline', cls: 'bg-rose-500', title: 'Server unreachable. Changes are kept in this browser and sent when it reconnects.' },
+  idle: { text: 'Not synced', cls: 'bg-slate-300', title: 'Sign in to sync with the server.' },
+};
+
+// Shows whether room & rate data is in step with the server.
+export function SyncStatus() {
+  const [status, setStatus] = useState(getSyncStatus());
+  useEffect(() => {
+    const on = (e) => setStatus(e.detail);
+    window.addEventListener(STATUS_EVENT, on);
+    return () => window.removeEventListener(STATUS_EVENT, on);
+  }, []);
+  const s = SYNC_LABEL[status] || SYNC_LABEL.idle;
+  return (
+    <span role="status" title={s.title} className="flex items-center gap-1.5 text-xs font-bold text-slate-500 px-1">
+      <span className={`w-2 h-2 rounded-full ${s.cls}`} aria-hidden="true" /> {s.text}
+    </span>
   );
 }
