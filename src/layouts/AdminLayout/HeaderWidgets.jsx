@@ -123,7 +123,7 @@ export function ServicesWidget() {
 }
 
 const SYNC_LABEL = {
-  synced: { text: 'Saved', cls: 'bg-emerald-500', title: 'Room & rate changes are saved to the server.' },
+  synced: { text: 'Saved', cls: 'bg-emerald-500', title: 'All changes are saved to the server.' },
   syncing: { text: 'Saving…', cls: 'bg-amber-400', title: 'Sending changes to the server.' },
   offline: { text: 'Offline', cls: 'bg-rose-500', title: 'Server unreachable. Changes are kept in this browser and sent when it reconnects.' },
   idle: { text: 'Not synced', cls: 'bg-slate-300', title: 'Sign in to sync with the server.' },

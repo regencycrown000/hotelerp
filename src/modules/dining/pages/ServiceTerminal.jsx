@@ -95,7 +95,7 @@ export default function ServiceTerminal() {
 
     // 3. NEW: Save the Order Receipt to the Order History Ledger!
     const newOrder = {
-      id: `ORD-${Math.floor(Math.random() * 90000) + 10000}`,
+      id: `ORD-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 1296).toString(36).toUpperCase()}`,
       date: new Date().toLocaleString('sv-SE').slice(0, 16), // YYYY-MM-DD HH:mm
       guestOrRoom: method === 'room' ? `${guestDetails.roomNumber || guestDetails.room || "No Room"} (${guestDetails.guestName || guestDetails.guest || "Unknown"})` : 'Walk-in',
       items: cart.map(item => `${item.name} (${item.qty})`).join(', '),

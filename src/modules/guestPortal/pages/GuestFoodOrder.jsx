@@ -81,7 +81,7 @@ export default function GuestFoodOrder() {
 
     // 2. Send receipt to the PMS Order History / Active Tabs
     const newOrder = {
-      id: `ORD-${Math.floor(Math.random() * 90000) + 10000}`,
+      id: `ORD-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 1296).toString(36).toUpperCase()}`,
       date: new Date().toLocaleString('sv-SE').slice(0, 16),
       guestOrRoom: `Room ${roomStr} (${guestStr})`,
       items: cart.map(item => `${item.name} (${item.qty})`).join(', '),

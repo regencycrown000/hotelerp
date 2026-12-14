@@ -35,7 +35,7 @@ export default function GuestRequests() {
     if (!currentStay || (selectedRequests.length === 0 && !customNote.trim())) return;
 
     const newRequest = {
-      id: `REQ-${Math.floor(Math.random() * 9000) + 1000}`,
+      id: `REQ-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 1296).toString(36).toUpperCase()}`,
       room: currentStay.roomNumber || currentStay.room || "N/A",
       guest: (currentStay.guestName || currentStay.guest || "Guest").split(' ')[0],
       items: selectedRequests,

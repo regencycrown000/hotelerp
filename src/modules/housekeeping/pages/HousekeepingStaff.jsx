@@ -80,7 +80,7 @@ export default function HousekeepingStaff() {
     localStorage.setItem('global_rooms', JSON.stringify(updatedRooms));
 
     const newTicket = {
-      id: `MNT-${Math.floor(Math.random() * 9000) + 1000}`,
+      id: `MNT-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 1296).toString(36).toUpperCase()}`,
       room: selectedRoom,
       issue: issueDesc,
       reportedBy: 'Housekeeping',

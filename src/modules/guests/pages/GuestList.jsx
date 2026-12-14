@@ -92,7 +92,7 @@ export default function GuestList() {
       updatedGuests = guests.map(g => g.id === editingId ? { ...g, ...formData } : g);
     } else {
       const newGuest = {
-        id: `GST-${Math.floor(Math.random() * 9000) + 1000}`,
+        id: `GST-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 1296).toString(36).toUpperCase()}`,
         ...formData
       };
       updatedGuests = [newGuest, ...guests];
