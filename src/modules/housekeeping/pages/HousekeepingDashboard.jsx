@@ -1,57 +1,21 @@
-import { useState, useEffect } from 'react';
 import { Sparkles, BedDouble, AlertCircle, CheckCircle2, MessageSquare, Clock } from 'lucide-react';
+import { usePms, withHkStatus } from '../../../store/pmsStore';
 
 export default function HousekeepingDashboard() {
-  const [rooms, setRooms] = useState([]);
-  const [requests, setRequests] = useState([]);
-
-  // Default rooms if database is empty
-  const defaultRooms = [
-    { id: '101', type: 'Standard', status: 'Occupied', condition: 'Clean' },
-    { id: '102', type: 'Standard', status: 'Vacant', condition: 'Dirty' },
-    { id: '201', type: 'Deluxe', status: 'Occupied', condition: 'Clean' },
-    { id: '202', type: 'Deluxe', status: 'Vacant', condition: 'Clean' },
-    { id: '301', type: 'Suite', status: 'Vacant', condition: 'Dirty' }
-  ];
-
-  useEffect(() => {
-    const loadData = () => {
-      // 1. Load Rooms
-      const savedRooms = JSON.parse(localStorage.getItem('global_rooms'));
-      if (savedRooms && savedRooms.length > 0) {
-        setRooms(savedRooms);
-      } else {
-        setRooms(defaultRooms);
-        localStorage.setItem('global_rooms', JSON.stringify(defaultRooms));
-      }
-
-      // 2. Load Live Service Requests from the Guest App!
-      const savedRequests = JSON.parse(localStorage.getItem('global_service_requests') || '[]');
-      setRequests(savedRequests);
-    };
-    
-    loadData();
-    
-    // Auto-refresh every 5 seconds to catch new checkouts and mobile orders
-    const interval = setInterval(loadData, 5000);
-    return () => clearInterval(interval);
-  }, []);
+  const [rooms, setRooms] = usePms('rooms');
+  const [requests, setRequests] = usePms('serviceRequests');
 
   // --- ACTIONS ---
   const handleUpdateCondition = (roomId, newCondition) => {
-    const updatedRooms = rooms.map(r => 
-      r.id === roomId ? { ...r, condition: newCondition } : r
-    );
-    setRooms(updatedRooms);
-    localStorage.setItem('global_rooms', JSON.stringify(updatedRooms));
+    setRooms(prev => prev.map(r =>
+      r.id === roomId ? withHkStatus(r, newCondition) : r
+    ));
   };
 
   const handleCompleteRequest = (requestId) => {
-    const updatedRequests = requests.map(req => 
+    setRequests(prev => prev.map(req =>
       req.id === requestId ? { ...req, status: 'Completed' } : req
-    );
-    setRequests(updatedRequests);
-    localStorage.setItem('global_service_requests', JSON.stringify(updatedRequests));
+    ));
   };
 
   // --- STATS ---

@@ -1,15 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Search, Receipt } from 'lucide-react';
+import { usePms } from '../../../store/pmsStore';
 
 export default function OrderHistory() {
-  const [orders, setOrders] = useState([]);
+  const [orders] = usePms('posOrders');
   const [searchQuery, setSearchQuery] = useState('');
-
-  useEffect(() => {
-    // Fetch the POS orders ledger from our global storage
-    const savedOrders = JSON.parse(localStorage.getItem('global_pos_orders') || '[]');
-    setOrders(savedOrders);
-  }, []);
 
   // Filter orders by ID or Room
   const filteredOrders = orders.filter(order => 

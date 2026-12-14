@@ -1,18 +1,19 @@
 import { useState, useEffect } from 'react';
 import { Search, Filter, Plus, AlertTriangle, Package, RefreshCw } from 'lucide-react';
+import { usePms } from '../../../store/pmsStore';
+
+// --- DEFAULT DATA ---
+const defaultInventory = [
+  { id: 'INV-1', name: 'Craft Beer', sku: 'SKU-101', category: 'Beverage', stock: 145, unit: 'Bottles', minLevel: 50 },
+  { id: 'INV-2', name: 'Sparkling Water', sku: 'SKU-102', category: 'Beverage', stock: 20, unit: 'Bottles', minLevel: 48 },
+  { id: 'INV-3', name: 'Mini-Bar Snack Pack', sku: 'SKU-201', category: 'Mini-Bar', stock: 85, unit: 'Packs', minLevel: 30 },
+  { id: 'INV-4', name: 'King Size Sheets', sku: 'SKU-301', category: 'Linens', stock: 12, unit: 'Sets', minLevel: 20 },
+  { id: 'INV-5', name: 'Premium Soap', sku: 'SKU-401', category: 'Toiletries', stock: 450, unit: 'Bars', minLevel: 100 }
+];
 
 export default function InventoryDashboard() {
-  // --- DEFAULT DATA ---
-  const defaultInventory = [
-    { id: 'INV-1', name: 'Craft Beer', sku: 'SKU-101', category: 'Beverage', stock: 145, unit: 'Bottles', minLevel: 50 },
-    { id: 'INV-2', name: 'Sparkling Water', sku: 'SKU-102', category: 'Beverage', stock: 20, unit: 'Bottles', minLevel: 48 },
-    { id: 'INV-3', name: 'Mini-Bar Snack Pack', sku: 'SKU-201', category: 'Mini-Bar', stock: 85, unit: 'Packs', minLevel: 30 },
-    { id: 'INV-4', name: 'King Size Sheets', sku: 'SKU-301', category: 'Linens', stock: 12, unit: 'Sets', minLevel: 20 },
-    { id: 'INV-5', name: 'Premium Soap', sku: 'SKU-401', category: 'Toiletries', stock: 450, unit: 'Bars', minLevel: 100 }
-  ];
-
   // --- STATE ---
-  const [inventory, setInventory] = useState([]);
+  const [inventory, setInventory] = usePms('inventory');
   const [searchQuery, setSearchQuery] = useState('');
   
   // Modal State
@@ -22,24 +23,15 @@ export default function InventoryDashboard() {
 
   // --- LIFECYCLE ---
   useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = () => {
-    const savedInventory = JSON.parse(localStorage.getItem('global_inventory'));
-    if (savedInventory && savedInventory.length > 0) {
-      setInventory(savedInventory);
-    } else {
+    if (localStorage.getItem('global_inventory') === null) {
       setInventory(defaultInventory);
-      localStorage.setItem('global_inventory', JSON.stringify(defaultInventory));
     }
-  };
+  }, [setInventory]);
 
   // --- FORCE RESET ---
   const handleForceReset = () => {
-    if(window.confirm("Reset inventory back to default values?")) {
-      localStorage.removeItem('global_inventory');
-      loadData();
+    if (window.confirm("Reset inventory back to default values?")) {
+      setInventory(defaultInventory);
     }
   };
 
@@ -62,12 +54,9 @@ export default function InventoryDashboard() {
   const handleSaveStock = () => {
     if (!selectedItem) return;
 
-    const updatedInventory = inventory.map(item => 
+    setInventory(prev => prev.map(item =>
       item.id === selectedItem.id ? { ...item, stock: Number(newStock) } : item
-    );
-
-    setInventory(updatedInventory);
-    localStorage.setItem('global_inventory', JSON.stringify(updatedInventory));
+    ));
     setShowAdjustModal(false);
   };
 

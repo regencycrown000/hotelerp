@@ -1,56 +1,39 @@
-import { useState, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { Loader2, Wind, Droplets, Wrench, RefreshCw, CheckCircle2 } from 'lucide-react';
-import { roomManagementService } from '../../../services/roomManagementService';
+import { usePms, withHkStatus } from '../../../store/pmsStore';
 
 export default function RoomStatus() {
-  const [rooms, setRooms] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [rawRooms, setRawRooms] = usePms('rooms');
   const [updatingId, setUpdatingId] = useState(null);
   const [filter, setFilter] = useState('All');
 
-  const loadRooms = async () => {
-    try {
-      setIsLoading(true);
-      const savedRooms = JSON.parse(localStorage.getItem('global_rooms') || '[]');
-      if (savedRooms.length > 0) {
-        // Map the properties if needed, RoomStatus expects room_number, category_name, status
-        const formattedRooms = savedRooms.map(r => ({
-          ...r,
-          room_number: r.id || r.room_number,
-          category_name: r.type || r.category_name,
-          status: r.condition || r.status // wait, CheckOut set r.condition = 'Dirty', so in RoomStatus we want to show Clean/Dirty as status.
-        }));
-        setRooms(formattedRooms);
-      } else {
-        const data = await roomManagementService.getRoomsList();
-        setRooms(data);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadRooms();
-  }, []);
+  const rooms = useMemo(() => rawRooms.map(r => {
+    const hk = r.condition || r.hkStatus || r.status;
+    const displayStatus = (hk === 'Closed for Maintenance' || hk === 'Repair Required' || hk === 'Out of Order' || hk === 'Maintenance')
+      ? 'Maintenance'
+      : hk;
+    return {
+      ...r,
+      room_number: r.roomNumber || r.id || r.room_number,
+      category_name: r.categoryName || r.type || r.category_name,
+      status: displayStatus
+    };
+  }), [rawRooms]);
 
   const handleStatusChange = async (roomId, newStatus) => {
     setUpdatingId(roomId);
     try {
-      // await roomManagementService.updateRoomStatus(roomId, newStatus);
-      
-      // Update local state
-      setRooms(prev => prev.map(r => r.id === roomId ? { ...r, status: newStatus } : r));
-
-      // Update global_rooms in localStorage
-      const savedRooms = JSON.parse(localStorage.getItem('global_rooms') || '[]');
-      const updatedGlobal = savedRooms.map(r => 
-        (r.id === roomId || r.room_number === roomId) ? { ...r, condition: newStatus } : r
-      );
-      localStorage.setItem('global_rooms', JSON.stringify(updatedGlobal));
-      
+      const hkStatus = newStatus === 'Maintenance' ? 'Closed for Maintenance' : newStatus;
+      setRawRooms(prev => prev.map(r => {
+        if (r.id === roomId || r.room_number === roomId || r.roomNumber === roomId) {
+          const updated = withHkStatus(r, hkStatus);
+          return {
+            ...updated,
+            status: newStatus === 'Maintenance' ? 'Maintenance' : (r.status === 'Maintenance' ? 'Available' : r.status)
+          };
+        }
+        return r;
+      }));
     } catch (err) {
       alert(err.message);
     } finally {
@@ -132,9 +115,6 @@ export default function RoomStatus() {
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Housekeeping Status</h1>
           <p className="text-sm text-slate-500 mt-1">Live operational view of room cleanliness and maintenance.</p>
         </div>
-        <button onClick={loadRooms} className="flex items-center px-4 py-2 bg-white border border-slate-300 rounded-md text-sm font-medium text-slate-700 hover:bg-slate-50 shadow-sm transition-colors">
-          <RefreshCw className={`w-4 h-4 mr-2 text-slate-500 ${isLoading ? 'animate-spin' : ''}`} /> Refresh Dashboard
-        </button>
       </div>
 
       {/* Filter Tabs & KPI */}
@@ -166,15 +146,11 @@ export default function RoomStatus() {
       </div>
 
       {/* Room Grid */}
-      {isLoading ? (
-        <div className="p-24 flex justify-center text-brand-600"><Loader2 className="w-10 h-10 animate-spin" /></div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-          {filteredRooms.map(room => (
-            <StatusCard key={room.id} room={room} />
-          ))}
-        </div>
-      )}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+        {filteredRooms.map(room => (
+          <StatusCard key={room.id} room={room} />
+        ))}
+      </div>
     </div>
   );
 }

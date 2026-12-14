@@ -19,6 +19,13 @@ export const KEYS = {
   rateLogs: 'pms_rate_logs',
   inventoryLogs: 'pms_inventory_logs',
   whatsappLogs: 'global_whatsapp_logs',
+  guests: 'global_guests',
+  menuItems: 'global_menu_items',
+  inventory: 'global_inventory',
+  serviceRequests: 'global_service_requests',
+  maintenance: 'global_maintenance',
+  activityLogs: 'global_activity_logs',
+  campaigns: 'global_campaigns',
 };
 
 export const MEAL_PLANS = [

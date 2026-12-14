@@ -1,17 +1,17 @@
 import { useState, useEffect } from 'react';
 import { Plus, Award, Target, BarChart2, Gift, Mail, MessageSquare, Star } from 'lucide-react';
+import { usePms } from '../../../store/pmsStore';
+
+const defaultCampaigns = [
+  { id: 'CMP-1', name: 'Autumn Escapes Promo', target: 'Past Guests (12 months)', type: 'Email', status: 'Active', sent: 1200, clicks: 340 },
+  { id: 'CMP-2', name: 'Platinum Spa Upgrade', target: 'Platinum Loyalty Members', type: 'SMS', status: 'Scheduled', sent: 0, clicks: 0 },
+  { id: 'CMP-3', name: 'Corporate Re-engagement', target: 'Corporate Travelers', type: 'Email', status: 'Completed', sent: 430, clicks: 112 }
+];
 
 export default function CRM() {
   // --- STATE ---
   const [activeTab, setActiveTab] = useState('Campaigns');
-  const [campaigns, setCampaigns] = useState([]);
-
-  // --- DEFAULT DATA ---
-  const defaultCampaigns = [
-    { id: 'CMP-1', name: 'Autumn Escapes Promo', target: 'Past Guests (12 months)', type: 'Email', status: 'Active', sent: 1200, clicks: 340 },
-    { id: 'CMP-2', name: 'Platinum Spa Upgrade', target: 'Platinum Loyalty Members', type: 'SMS', status: 'Scheduled', sent: 0, clicks: 0 },
-    { id: 'CMP-3', name: 'Corporate Re-engagement', target: 'Corporate Travelers', type: 'Email', status: 'Completed', sent: 430, clicks: 112 }
-  ];
+  const [campaigns, setCampaigns] = usePms('campaigns');
 
   const recentFeedback = [
     { id: 1, guest: 'Michael Lee', rating: 5, comment: '"Excellent front desk service during late check-in."', date: '2026-08-17' },
@@ -20,15 +20,10 @@ export default function CRM() {
 
   // --- LIFECYCLE ---
   useEffect(() => {
-    // Load campaigns from local storage to keep it dynamic if you add a "Create Campaign" form later
-    const savedCampaigns = JSON.parse(localStorage.getItem('global_campaigns'));
-    if (savedCampaigns && savedCampaigns.length > 0) {
-      setCampaigns(savedCampaigns);
-    } else {
+    if (localStorage.getItem('global_campaigns') === null) {
       setCampaigns(defaultCampaigns);
-      localStorage.setItem('global_campaigns', JSON.stringify(defaultCampaigns));
     }
-  }, []);
+  }, [setCampaigns]);
 
   // --- UTILS ---
   const getStatusColor = (status) => {

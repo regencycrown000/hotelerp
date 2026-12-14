@@ -1,17 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Search, Filter, Plus, Mail, Phone, Edit, Trash2, X, UploadCloud, FileText, UserSquare2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { usePms } from '../../../store/pmsStore';
 
 export default function GuestList() {
-  // --- DEFAULT DATA ---
-  const defaultGuests = [
-    { id: 'GST-9287', name: 'Muzamil Zammil', email: 'zzammil109@gmail.com', phone: '07483830582', tier: 'Platinum', status: 'Active', dob: '1995-08-15', idType: 'Aadhaar / National ID', idNumber: 'XXXX-XXXX-1234', idFileName: 'id_scan_front.jpg' },
-    { id: 'GST-8471', name: 'Digital zaam', email: 'dealzzaam@gmail.com', phone: '07483830582', tier: 'Platinum', status: 'Active', dob: '', idType: 'Passport', idNumber: '', idFileName: '' },
-    { id: 'GST-1042', name: 'John Smith', email: 'john.smith@example.com', phone: '+1 (555) 019-2834', tier: 'Gold', status: 'Active', dob: '1988-02-22', idType: 'Passport', idNumber: 'P1234567', idFileName: 'passport_scan.pdf' },
-  ];
-
   // --- STATE ---
-  const [guests, setGuests] = useState([]);
+  const [guests, setGuests] = usePms('guests');
   const [searchQuery, setSearchQuery] = useState('');
   
   // Modal State
@@ -30,17 +24,6 @@ export default function GuestList() {
     tier: 'Silver',
     status: 'Active'
   });
-
-  // --- LIFECYCLE ---
-  useEffect(() => {
-    const savedGuests = JSON.parse(localStorage.getItem('global_guests'));
-    if (savedGuests && savedGuests.length > 0) {
-      setGuests(savedGuests);
-    } else {
-      setGuests(defaultGuests);
-      localStorage.setItem('global_guests', JSON.stringify(defaultGuests));
-    }
-  }, []);
 
   // --- ACTIONS ---
   const handleOpenNew = () => {
@@ -68,9 +51,7 @@ export default function GuestList() {
 
   const handleDelete = (idToRemove) => {
     if (window.confirm("Are you sure you want to delete this guest profile?")) {
-      const updatedGuests = guests.filter(g => g.id !== idToRemove);
-      setGuests(updatedGuests);
-      localStorage.setItem('global_guests', JSON.stringify(updatedGuests));
+      setGuests(prev => prev.filter(g => g.id !== idToRemove));
     }
   };
 
@@ -87,19 +68,16 @@ export default function GuestList() {
       return;
     }
 
-    let updatedGuests;
     if (editingId) {
-      updatedGuests = guests.map(g => g.id === editingId ? { ...g, ...formData } : g);
+      setGuests(prev => prev.map(g => g.id === editingId ? { ...g, ...formData } : g));
     } else {
       const newGuest = {
         id: `GST-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 1296).toString(36).toUpperCase()}`,
         ...formData
       };
-      updatedGuests = [newGuest, ...guests];
+      setGuests(prev => [newGuest, ...prev]);
     }
 
-    setGuests(updatedGuests);
-    localStorage.setItem('global_guests', JSON.stringify(updatedGuests));
     setShowModal(false);
   };
 

@@ -4,17 +4,20 @@ import { BedDouble, Sparkles, ShieldCheck, Clock } from 'lucide-react';
 export default function Login() {
   return (
     <div className="min-h-screen bg-white flex">
-      {/* LEFT SIDE - Brand & Image */}
+      {/* LEFT SIDE - Brand & Gradient */}
       <div className="hidden lg:flex lg:w-1/2 relative bg-[#0a0a1a] overflow-hidden">
-        {/* Background Image with Overlay */}
-        <div className="absolute inset-0">
-          <img 
-            src="https://www.starhorizonarabia.com/hotel/assets/images/login-bg.jpg" 
-            alt="Luxury Hotel" 
-            className="w-full h-full object-cover opacity-40"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a1a] via-[#0a0a1a]/80 to-transparent"></div>
-        </div>
+        {/* Layered CSS Gradient Background */}
+        <div
+          className="absolute inset-0"
+          style={{
+            backgroundImage: [
+              'radial-gradient(circle at 20% 20%, rgba(99, 102, 241, 0.28), transparent 55%)',
+              'radial-gradient(circle at 80% 75%, rgba(34, 211, 238, 0.18), transparent 50%)',
+              'linear-gradient(135deg, #0a0a1a 0%, #111633 50%, #090d1f 100%)',
+            ].join(', '),
+          }}
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a1a] via-[#0a0a1a]/40 to-transparent" />
 
         {/* Content */}
         <div className="relative z-10 flex flex-col justify-between p-12 lg:p-20 w-full h-full">

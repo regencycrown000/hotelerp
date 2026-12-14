@@ -1,30 +1,21 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Search, ShoppingCart, Plus, Minus, Trash2, UtensilsCrossed, User } from 'lucide-react';
+import { usePms } from '../../../store/pmsStore';
 
 export default function ServiceTerminal() {
   // --- STATE ---
-  const [menuItems, setMenuItems] = useState([]);
+  const [menuItems] = usePms('menuItems');
+  const [bookings, setBookings] = usePms('bookings');
+  const [, setOrders] = usePms('posOrders');
   const [cart, setCart] = useState([]);
   const [activeCategory, setActiveCategory] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   
   // For the "Charge to Room" dropdown
-  const [checkedInGuests, setCheckedInGuests] = useState([]);
+  const checkedInGuests = bookings.filter(b => b.status === 'Checked-In');
   const [selectedGuest, setSelectedGuest] = useState('');
 
   const categories = ['All', 'Food', 'Beverage', 'Mini-Bar', 'Spa & Services'];
-
-  // --- LIFECYCLE ---
-  useEffect(() => {
-    // 1. Load the Menu Items you created in the previous step
-    const savedItems = JSON.parse(localStorage.getItem('global_menu_items') || '[]');
-    setMenuItems(savedItems);
-
-    // 2. Load active guests (so staff can charge food directly to their room folio!)
-    const savedBookings = JSON.parse(localStorage.getItem('global_bookings') || '[]');
-    const activeGuests = savedBookings.filter(b => b.status === 'Checked-In');
-    setCheckedInGuests(activeGuests);
-  }, []);
 
   // --- CART LOGIC ---
   const addToCart = (item) => {
@@ -78,8 +69,7 @@ export default function ServiceTerminal() {
 
     // 2. Charge to Room Logic (Updates the reservation folio)
     if (method === 'room' && guestDetails) {
-      const savedBookings = JSON.parse(localStorage.getItem('global_bookings') || '[]');
-      const updatedBookings = savedBookings.map(b => {
+      setBookings(prev => prev.map(b => {
         if (b.id === selectedGuest) {
           const currentCharges = b.additionalCharges || [];
           return {
@@ -89,8 +79,7 @@ export default function ServiceTerminal() {
           };
         }
         return b;
-      });
-      localStorage.setItem('global_bookings', JSON.stringify(updatedBookings));
+      }));
     }
 
     // 3. NEW: Save the Order Receipt to the Order History Ledger!
@@ -103,8 +92,7 @@ export default function ServiceTerminal() {
       total: grandTotal
     };
 
-    const savedOrders = JSON.parse(localStorage.getItem('global_pos_orders') || '[]');
-    localStorage.setItem('global_pos_orders', JSON.stringify([newOrder, ...savedOrders]));
+    setOrders(prev => [newOrder, ...prev]);
 
     alert(method === 'room' ? `Order charged to ${guestDetails.roomNumber || guestDetails.room || "No Room"}!` : "Payment processed successfully!");
 

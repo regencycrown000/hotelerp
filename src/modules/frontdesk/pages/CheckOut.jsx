@@ -1,21 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Search, CreditCard, Receipt, DoorOpen, CheckCircle2, ChevronRight } from 'lucide-react';
+import { usePms, newId } from '../../../store/pmsStore';
 
 export default function CheckOut() {
-  const [activeGuests, setActiveGuests] = useState([]);
+  const [bookings, setBookings] = usePms('bookings');
+  const [, setRooms] = usePms('rooms');
+  const [, setWhatsappLogs] = usePms('whatsappLogs');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedGuest, setSelectedGuest] = useState(null);
+  const [selectedGuestId, setSelectedGuestId] = useState(null);
 
-  // Load guests on mount
-  useEffect(() => {
-    loadActiveGuests();
-  }, []);
-
-  const loadActiveGuests = () => {
-    const savedBookings = JSON.parse(localStorage.getItem('global_bookings') || '[]');
-    const checkedIn = savedBookings.filter(b => b.status === 'Checked-In');
-    setActiveGuests(checkedIn);
-  };
+  const activeGuests = bookings.filter(b => b.status === 'Checked-In');
+  const selectedGuest = activeGuests.find(g => g.id === selectedGuestId) || null;
+  const setSelectedGuest = (guest) => setSelectedGuestId(guest ? guest.id : null);
 
   // --- ACTIONS ---
   const handleProcessCheckout = () => {
@@ -27,22 +23,17 @@ export default function CheckOut() {
     if (!window.confirm(`Process payment and check out ${guestNameStr}?`)) return;
 
     // 1. Update the Booking Status to 'Checked-Out'
-    const savedBookings = JSON.parse(localStorage.getItem('global_bookings') || '[]');
-    const updatedBookings = savedBookings.map(b => 
+    setBookings(prev => prev.map(b =>
       b.id === selectedGuest.id ? { ...b, status: 'Checked-Out' } : b
-    );
-    localStorage.setItem('global_bookings', JSON.stringify(updatedBookings));
+    ));
 
     // 2. Automate Housekeeping: Flip the room to 'Dirty' and 'Vacant'
-    const savedRooms = JSON.parse(localStorage.getItem('global_rooms') || '[]');
-    const updatedRooms = savedRooms.map(r => {
-      // Assuming room ID matches the string in booking (e.g., "101" or "RM-101")
-      if (r.id.toString() === roomStr.toString() || r.id === `RM-${roomStr}`) {
-        return { ...r, condition: 'Dirty', status: 'Available' };
+    setRooms(prev => prev.map(r => {
+      if (r.id.toString() === roomStr.toString() || r.id === `RM-${roomStr}` || r.roomNumber?.toString() === roomStr.toString()) {
+        return { ...r, condition: 'Dirty', hkStatus: 'Dirty', status: 'Available' };
       }
       return r;
-    });
-    localStorage.setItem('global_rooms', JSON.stringify(updatedRooms));
+    }));
 
     // 3. Reset UI
     alert(`${guestNameStr} has been successfully checked out. Room ${roomStr} is now flagged as Dirty for housekeeping.`);
@@ -51,7 +42,7 @@ export default function CheckOut() {
     const checkoutMessage = `Thank you for staying at LUXPMS, ${guestNameStr}. Attached is your final folio PDF for Room ${roomStr}. Safe travels!`;
 
     const newLog = {
-      id: 'wa_' + Date.now(),
+      id: newId('wa'),
       timestamp: new Date().toISOString(),
       type: 'check_out',
       guestName: guestNameStr,
@@ -59,15 +50,13 @@ export default function CheckOut() {
       message: checkoutMessage
     };
 
-    const existingLogs = JSON.parse(localStorage.getItem('global_whatsapp_logs')) || [];
-    localStorage.setItem('global_whatsapp_logs', JSON.stringify([...existingLogs, newLog]));
+    setWhatsappLogs(prev => [...prev, newLog]);
     window.dispatchEvent(new Event('whatsapp_log_updated'));
     
     alert("WhatsApp Digital Folio Sent");
     // ----------------------------------------------
     
-    setSelectedGuest(null);
-    loadActiveGuests();
+    setSelectedGuestId(null);
   };
 
   // --- FILTERING ---

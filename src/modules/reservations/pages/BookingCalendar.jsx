@@ -1,17 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { usePms } from '../../../store/pmsStore';
 
 export default function BookingCalendar() {
   const navigate = useNavigate();
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [bookings, setBookings] = useState([]);
-
-  useEffect(() => {
-    // Fetch master database
-    const savedBookings = JSON.parse(localStorage.getItem('global_bookings') || '[]');
-    setBookings(savedBookings);
-  }, []);
+  const [bookings] = usePms('bookings');
 
   // --- CALENDAR MATH ---
   const year = currentDate.getFullYear();

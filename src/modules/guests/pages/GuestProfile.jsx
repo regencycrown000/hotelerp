@@ -1,39 +1,33 @@
-import { useState, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Edit, Mail, Phone, MapPin, Calendar, CreditCard, Flag, FileText, CalendarDays, Camera } from 'lucide-react';
+import { usePms } from '../../../store/pmsStore';
 
 export default function GuestProfile() {
   const { id } = useParams();
-  const [guest, setGuest] = useState(null);
+  const [savedGuests] = usePms('guests');
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
 
-  useEffect(() => {
-    // Try to find the guest in global_guests
-    const savedGuests = JSON.parse(localStorage.getItem('global_guests') || '[]');
-    const foundGuest = savedGuests.find(g => 
-      g.id === id || 
-      g.email === id || 
-      (g.name && g.name.toLowerCase() === id.toLowerCase()) || 
+  const guest = useMemo(() => {
+    const foundGuest = savedGuests.find(g =>
+      g.id === id ||
+      g.email === id ||
+      (g.name && g.name.toLowerCase() === id.toLowerCase()) ||
       (g.firstName && g.lastName && `${g.firstName} ${g.lastName}`.toLowerCase() === id.toLowerCase())
     );
-    
-    if (foundGuest) {
-      setGuest(foundGuest);
-    } else {
-      // Fallback dummy guest
-      setGuest({
-        id: id || 'G-1001',
-        firstName: 'Unknown',
-        lastName: 'Guest',
-        email: 'guest@example.com',
-        phone: '+1 234 567 890',
-        loyaltyTier: 'Silver',
-        totalStays: 0,
-        lifetimeValue: '0.00',
-        lastVisit: 'Never'
-      });
-    }
-  }, [id]);
+    if (foundGuest) return foundGuest;
+    return {
+      id: id || 'G-1001',
+      firstName: 'Unknown',
+      lastName: 'Guest',
+      email: 'guest@example.com',
+      phone: '+1 234 567 890',
+      loyaltyTier: 'Silver',
+      totalStays: 0,
+      lifetimeValue: '0.00',
+      lastVisit: 'Never'
+    };
+  }, [savedGuests, id]);
 
   if (!guest) return null;
 

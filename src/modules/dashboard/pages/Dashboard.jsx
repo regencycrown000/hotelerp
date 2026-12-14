@@ -7,7 +7,7 @@ import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell
 } from 'recharts';
-import { isoDate, normalizeRoom, read } from '../../../store/pmsStore';
+import { isoDate, usePms } from '../../../store/pmsStore';
 
 // Dummy data for the weekly revenue chart
 const revenueData = [
@@ -43,18 +43,16 @@ export default function Dashboard() {
     outOfOrder: 0
   });
 
+  const [activeRooms] = usePms('rooms');
+  const [bookings] = usePms('bookings');
+  const [orders] = usePms('posOrders');
+
   const [todaysActivity, setTodaysActivity] = useState([]);
   const [recentLog, setRecentLog] = useState([]);
   const [totalRevenue, setTotalRevenue] = useState(0);
 
   useEffect(() => {
     const loadDashboardData = () => {
-      // 1. Fetch Master Data
-      // Rooms come from Rooms List (the single room inventory).
-      const activeRooms = read('rooms').map(normalizeRoom);
-      const bookings = JSON.parse(localStorage.getItem('global_bookings') || '[]');
-      const orders = JSON.parse(localStorage.getItem('global_pos_orders') || '[]');
-
       const today = isoDate(new Date());
 
       // 3. Calculate Room Breakdown
@@ -136,7 +134,7 @@ export default function Dashboard() {
     };
 
     loadDashboardData();
-  }, []);
+  }, [activeRooms, bookings, orders]);
 
   const pieData = [
     { name: 'Available', value: roomBreakdown.available, color: '#10b981' },

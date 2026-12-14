@@ -1,10 +1,26 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Sparkles, BedDouble, CheckCircle2, MessageSquare, Play, Check, AlertTriangle, X, Coffee, Plus, Minus, Receipt } from 'lucide-react';
+import { usePms, withHkStatus } from '../../../store/pmsStore';
+
+// Default Minibar items if database is empty
+const defaultMinibar = [
+  { id: 'MB-1', name: 'Sparkling Water', price: 150, stock: 24 },
+  { id: 'MB-2', name: 'Coca-Cola', price: 100, stock: 18 },
+  { id: 'MB-3', name: 'Mixed Nuts', price: 250, stock: 12 },
+  { id: 'MB-4', name: 'Chocolate Bar', price: 200, stock: 15 }
+];
 
 export default function HousekeepingStaff() {
-  const [activeTab, setActiveTab] = useState('Rooms'); 
-  const [dirtyRooms, setDirtyRooms] = useState([]);
-  const [pendingRequests, setPendingRequests] = useState([]);
+  const [activeTab, setActiveTab] = useState('Rooms');
+  const [allRooms, setAllRooms] = usePms('rooms');
+  const [requests, setRequests] = usePms('serviceRequests');
+  const [savedInventory] = usePms('inventory');
+  const [, setMaintenanceTickets] = usePms('maintenance');
+  const [, setBookings] = usePms('bookings');
+
+  const dirtyRooms = allRooms.filter(r => r.condition === 'Dirty' || r.condition === 'Cleaning');
+  const pendingRequests = requests.filter(req => req.status === 'Pending');
+  const inventory = savedInventory.length > 0 ? savedInventory : defaultMinibar;
   
   // Maintenance Modal State
   const [showIssueModal, setShowIssueModal] = useState(false);
@@ -13,54 +29,19 @@ export default function HousekeepingStaff() {
 
   // Minibar Modal State
   const [showMinibarModal, setShowMinibarModal] = useState(false);
-  const [inventory, setInventory] = useState([]);
   const [consumedItems, setConsumedItems] = useState({}); // { itemId: quantity }
-
-  // Default Minibar items if database is empty
-  const defaultMinibar = [
-    { id: 'MB-1', name: 'Sparkling Water', price: 150, stock: 24 },
-    { id: 'MB-2', name: 'Coca-Cola', price: 100, stock: 18 },
-    { id: 'MB-3', name: 'Mixed Nuts', price: 250, stock: 12 },
-    { id: 'MB-4', name: 'Chocolate Bar', price: 200, stock: 15 }
-  ];
-
-  useEffect(() => {
-    const loadTasks = () => {
-      const savedRooms = JSON.parse(localStorage.getItem('global_rooms') || '[]');
-      const roomsToClean = savedRooms.filter(r => r.condition === 'Dirty' || r.condition === 'Cleaning');
-      setDirtyRooms(roomsToClean);
-
-      const savedRequests = JSON.parse(localStorage.getItem('global_service_requests') || '[]');
-      const activeTickets = savedRequests.filter(req => req.status === 'Pending');
-      setPendingRequests(activeTickets);
-
-      // Load Inventory for Minibar
-      const savedInventory = JSON.parse(localStorage.getItem('global_inventory') || '[]');
-      setInventory(savedInventory.length > 0 ? savedInventory : defaultMinibar);
-    };
-
-    loadTasks();
-    const interval = setInterval(loadTasks, 5000);
-    return () => clearInterval(interval);
-  }, []);
 
   // --- ROOM ACTIONS ---
   const handleUpdateRoom = (roomId, newCondition) => {
-    const savedRooms = JSON.parse(localStorage.getItem('global_rooms') || '[]');
-    const updatedRooms = savedRooms.map(r => 
-      r.id === roomId ? { ...r, condition: newCondition } : r
-    );
-    localStorage.setItem('global_rooms', JSON.stringify(updatedRooms));
-    setDirtyRooms(updatedRooms.filter(r => r.condition === 'Dirty' || r.condition === 'Cleaning'));
+    setAllRooms(prev => prev.map(r =>
+      r.id === roomId ? withHkStatus(r, newCondition) : r
+    ));
   };
 
   const handleCompleteTicket = (ticketId) => {
-    const savedRequests = JSON.parse(localStorage.getItem('global_service_requests') || '[]');
-    const updatedRequests = savedRequests.map(req => 
+    setRequests(prev => prev.map(req =>
       req.id === ticketId ? { ...req, status: 'Completed' } : req
-    );
-    localStorage.setItem('global_service_requests', JSON.stringify(updatedRequests));
-    setPendingRequests(updatedRequests.filter(req => req.status === 'Pending'));
+    ));
   };
 
   // --- MAINTENANCE LOGIC ---
@@ -73,11 +54,9 @@ export default function HousekeepingStaff() {
   const submitMaintenanceIssue = () => {
     if (!issueDesc.trim()) return;
 
-    const savedRooms = JSON.parse(localStorage.getItem('global_rooms') || '[]');
-    const updatedRooms = savedRooms.map(r => 
-      r.id === selectedRoom ? { ...r, condition: 'Out of Order', status: 'Maintenance' } : r
-    );
-    localStorage.setItem('global_rooms', JSON.stringify(updatedRooms));
+    setAllRooms(prev => prev.map(r =>
+      r.id === selectedRoom ? { ...r, condition: 'Out of Order', hkStatus: 'Repair Required', status: 'Maintenance' } : r
+    ));
 
     const newTicket = {
       id: `MNT-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 1296).toString(36).toUpperCase()}`,
@@ -87,10 +66,8 @@ export default function HousekeepingStaff() {
       date: new Date().toLocaleString('sv-SE').slice(0, 16),
       status: 'Open'
     };
-    const savedTickets = JSON.parse(localStorage.getItem('global_maintenance') || '[]');
-    localStorage.setItem('global_maintenance', JSON.stringify([newTicket, ...savedTickets]));
+    setMaintenanceTickets(prev => [newTicket, ...prev]);
 
-    setDirtyRooms(updatedRooms.filter(r => r.condition === 'Dirty' || r.condition === 'Cleaning'));
     setShowIssueModal(false);
     alert(`Room ${selectedRoom} marked Out of Order.`);
   };
@@ -133,22 +110,22 @@ export default function HousekeepingStaff() {
     });
 
     // 2. Post Charge to Guest Folio
-    const savedBookings = JSON.parse(localStorage.getItem('global_bookings') || '[]');
-    // Find the currently checked-in guest for this room
-    const activeBookingIndex = savedBookings.findIndex(b => 
-      (b.room?.toString() === selectedRoom?.toString() || b.roomNumber?.toString() === selectedRoom?.toString() || `RM-${b.room}` === selectedRoom || `RM-${b.roomNumber}` === selectedRoom) 
-      && b.status === 'Checked-In'
-    );
+    let charged = false;
+    setBookings(prev => {
+      const idx = prev.findIndex(b =>
+        (b.room?.toString() === selectedRoom?.toString() || b.roomNumber?.toString() === selectedRoom?.toString() || `RM-${b.room}` === selectedRoom || `RM-${b.roomNumber}` === selectedRoom)
+        && b.status === 'Checked-In'
+      );
+      if (idx < 0) return prev;
+      charged = true;
+      return prev.map((b, i) => i === idx ? {
+        ...b,
+        additionalCharges: [...(b.additionalCharges || []), { description: `Minibar: ${chargeDetails.join(', ')}`, amount: totalCharge }],
+        total: Number(b.total || 0) + totalCharge,
+      } : b);
+    });
 
-    if (activeBookingIndex >= 0) {
-      const currentCharges = savedBookings[activeBookingIndex].additionalCharges || [];
-      savedBookings[activeBookingIndex].additionalCharges = [
-        ...currentCharges, 
-        { description: `Minibar: ${chargeDetails.join(', ')}`, amount: totalCharge }
-      ];
-      savedBookings[activeBookingIndex].total = Number(savedBookings[activeBookingIndex].total || 0) + totalCharge;
-      localStorage.setItem('global_bookings', JSON.stringify(savedBookings));
-      
+    if (charged) {
       alert(`₹${totalCharge.toFixed(2)} successfully charged to Room ${selectedRoom}'s folio.`);
     } else {
       alert(`Minibar restocked. (Note: No active guest was found to charge in Room ${selectedRoom}).`);

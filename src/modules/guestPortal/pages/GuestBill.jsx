@@ -1,20 +1,11 @@
-import { useState, useEffect } from 'react';
 import { ChevronLeft, Receipt, CreditCard, Download, ShieldCheck, Coffee } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { usePms } from '../../../store/pmsStore';
 
 export default function GuestBill() {
   const navigate = useNavigate();
-  const [currentStay, setCurrentStay] = useState(null);
-
-  useEffect(() => {
-    // Identify the active guest (Grabbing the prototype checked-in guest)
-    const savedBookings = JSON.parse(localStorage.getItem('global_bookings') || '[]');
-    const activeBooking = savedBookings.find(b => b.status === 'Checked-In');
-    
-    if (activeBooking) {
-      setCurrentStay(activeBooking);
-    }
-  }, []);
+  const [savedBookings] = usePms('bookings');
+  const currentStay = savedBookings.find(b => b.status === 'Checked-In') || null;
 
   if (!currentStay) return null;
 

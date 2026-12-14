@@ -1,51 +1,33 @@
-import { useState, useEffect } from 'react';
 import { CheckCircle2, DoorClosed, Receipt } from 'lucide-react';
+import { usePms } from '../../../store/pmsStore';
 
 export default function ActiveTabs() {
-  const [activeTabs, setActiveTabs] = useState([]);
+  const [bookings, setBookings] = usePms('bookings');
 
-  useEffect(() => {
-    loadActiveTabs();
-  }, []);
-
-  const loadActiveTabs = () => {
-    // 1. Fetch all bookings
-    const savedBookings = JSON.parse(localStorage.getItem('global_bookings') || '[]');
-    
-    // 2. Filter for guests who are Checked-In AND have outstanding additional charges
-    const tabs = savedBookings.filter(b => 
-      b.status === 'Checked-In' && 
-      b.additionalCharges && 
-      b.additionalCharges.length > 0
-    );
-    
-    setActiveTabs(tabs);
-  };
+  const activeTabs = bookings.filter(b =>
+    b.status === 'Checked-In' &&
+    b.additionalCharges &&
+    b.additionalCharges.length > 0
+  );
 
   const handleSettleTab = (bookingId, guestName) => {
     const isConfirmed = window.confirm(`Settle the outstanding F&B tab for ${guestName}? \n\nIn a live environment, this would process the payment terminal.`);
-    
+
     if (isConfirmed) {
-      const savedBookings = JSON.parse(localStorage.getItem('global_bookings') || '[]');
-      
-      const updatedBookings = savedBookings.map(b => {
+      setBookings(prev => prev.map(b => {
         if (b.id === bookingId) {
           // Calculate the total of the charges we are settling
           const tabTotal = b.additionalCharges.reduce((sum, charge) => sum + charge.amount, 0);
-          
+
           // Clear the pending charges and reduce the grand total so they aren't double-billed at check-out
-          return { 
-            ...b, 
-            additionalCharges: [], 
-            total: Number(b.total) - tabTotal 
+          return {
+            ...b,
+            additionalCharges: [],
+            total: Number(b.total) - tabTotal
           };
         }
         return b;
-      });
-
-      // Save to global storage and refresh UI
-      localStorage.setItem('global_bookings', JSON.stringify(updatedBookings));
-      loadActiveTabs();
+      }));
     }
   };
 

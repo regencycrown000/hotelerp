@@ -1,12 +1,19 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Coffee, CalendarClock, MessageSquare, CreditCard, Award, MapPin, ChefHat, LogOut, KeyRound } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { usePms } from '../../../store/pmsStore';
 
 export default function GuestDashboard() {
   const navigate = useNavigate();
+  const [savedBookings] = usePms('bookings');
+  const [savedGuests] = usePms('guests');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [currentStay, setCurrentStay] = useState(null);
-  const [guestProfile, setGuestProfile] = useState(null);
+  const [stayId, setStayId] = useState(null);
+
+  const currentStay = stayId ? savedBookings.find(b => b.id === stayId) || null : null;
+  const guestProfile = currentStay
+    ? (savedGuests.find(g => g.name === (currentStay.guestName || currentStay.guest || 'Guest').split(' (')[0]) || { tier: 'Member' })
+    : null;
   
   // Login Form State
   const [roomNumber, setRoomNumber] = useState('');
@@ -18,9 +25,6 @@ export default function GuestDashboard() {
     e.preventDefault();
     setError('');
 
-    const savedBookings = JSON.parse(localStorage.getItem('global_bookings') || '[]');
-    const savedGuests = JSON.parse(localStorage.getItem('global_guests') || '[]');
-
     // Find a checked-in booking that matches the room number and includes the last name
     const activeBooking = savedBookings.find(b => {
       const bRoom = (b.roomNumber || b.room || "").toString();
@@ -31,14 +35,7 @@ export default function GuestDashboard() {
     });
 
     if (activeBooking) {
-      setCurrentStay(activeBooking);
-      
-      // Attempt to find their loyalty profile
-      const guestName = activeBooking.guestName || activeBooking.guest || "Guest";
-      const namePart = guestName.split(' (')[0];
-      const profile = savedGuests.find(g => g.name === namePart);
-      setGuestProfile(profile || { tier: 'Member' }); 
-      
+      setStayId(activeBooking.id);
       setIsAuthenticated(true);
     } else {
       setError("No active reservation found. Please check your room number and last name.");
@@ -47,8 +44,7 @@ export default function GuestDashboard() {
 
   const handleLogout = () => {
     setIsAuthenticated(false);
-    setCurrentStay(null);
-    setGuestProfile(null);
+    setStayId(null);
     setRoomNumber('');
     setLastName('');
   };

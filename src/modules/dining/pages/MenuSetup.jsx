@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Save, ImagePlus, Trash2, UtensilsCrossed } from 'lucide-react';
+import { usePms, newId } from '../../../store/pmsStore';
 
 export default function MenuSetup() {
   // --- STATE ---
-  const [menuItems, setMenuItems] = useState([]);
+  const [menuItems, setMenuItems] = usePms('menuItems');
   
   const [newItem, setNewItem] = useState({
     name: '',
@@ -11,12 +12,6 @@ export default function MenuSetup() {
     category: 'Food',
     image: null // This will hold our Base64 image string
   });
-
-  // --- LIFECYCLE ---
-  useEffect(() => {
-    const savedItems = JSON.parse(localStorage.getItem('global_menu_items') || '[]');
-    setMenuItems(savedItems);
-  }, []);
 
   // --- ACTIONS ---
   
@@ -40,13 +35,10 @@ export default function MenuSetup() {
 
     const itemToSave = {
       ...newItem,
-      id: `ITEM-${Date.now()}`
+      id: newId('ITEM')
     };
 
-    const updatedMenu = [itemToSave, ...menuItems];
-    
-    setMenuItems(updatedMenu);
-    localStorage.setItem('global_menu_items', JSON.stringify(updatedMenu));
+    setMenuItems(prev => [itemToSave, ...prev]);
 
     // Reset form
     setNewItem({ name: '', price: '', category: 'Food', image: null });
@@ -54,9 +46,7 @@ export default function MenuSetup() {
 
   const handleDelete = (id) => {
     if (window.confirm("Remove this item from the menu?")) {
-      const updatedMenu = menuItems.filter(item => item.id !== id);
-      setMenuItems(updatedMenu);
-      localStorage.setItem('global_menu_items', JSON.stringify(updatedMenu));
+      setMenuItems(prev => prev.filter(item => item.id !== id));
     }
   };
 

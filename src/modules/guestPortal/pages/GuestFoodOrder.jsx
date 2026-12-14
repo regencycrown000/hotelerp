@@ -1,27 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { ChevronLeft, ShoppingCart, Plus, Minus, ChefHat, CheckCircle2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { usePms } from '../../../store/pmsStore';
 
 export default function GuestFoodOrder() {
   const navigate = useNavigate();
-  const [menuItems, setMenuItems] = useState([]);
+  const [menuItems] = usePms('menuItems');
+  const [bookings, setBookings] = usePms('bookings');
+  const [, setOrders] = usePms('posOrders');
   const [cart, setCart] = useState([]);
-  const [currentStay, setCurrentStay] = useState(null);
+  const currentStay = bookings.find(b => b.status === 'Checked-In') || null;
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [activeCategory, setActiveCategory] = useState('All');
-
-  useEffect(() => {
-    // 1. Load the Menu Items from the PMS
-    const savedItems = JSON.parse(localStorage.getItem('global_menu_items') || '[]');
-    setMenuItems(savedItems);
-
-    // 2. Identify the active guest (For prototype, grabbing the first checked-in guest)
-    const savedBookings = JSON.parse(localStorage.getItem('global_bookings') || '[]');
-    const activeBooking = savedBookings.find(b => b.status === 'Checked-In');
-    if (activeBooking) {
-      setCurrentStay(activeBooking);
-    }
-  }, []);
 
   // --- CART LOGIC ---
   const addToCart = (item) => {
@@ -62,8 +52,7 @@ export default function GuestFoodOrder() {
     if (!currentStay || cart.length === 0) return;
 
     // 1. Charge to the Guest's Room Folio
-    const savedBookings = JSON.parse(localStorage.getItem('global_bookings') || '[]');
-    const updatedBookings = savedBookings.map(b => {
+    setBookings(prev => prev.map(b => {
       if (b.id === currentStay.id) {
         const currentCharges = b.additionalCharges || [];
         return {
@@ -73,8 +62,7 @@ export default function GuestFoodOrder() {
         };
       }
       return b;
-    });
-    localStorage.setItem('global_bookings', JSON.stringify(updatedBookings));
+    }));
 
     const roomStr = currentStay.roomNumber || currentStay.room || "N/A";
     const guestStr = (currentStay.guestName || currentStay.guest || "Guest").split(' ')[0];
@@ -89,8 +77,7 @@ export default function GuestFoodOrder() {
       total: grandTotal
     };
 
-    const savedOrders = JSON.parse(localStorage.getItem('global_pos_orders') || '[]');
-    localStorage.setItem('global_pos_orders', JSON.stringify([newOrder, ...savedOrders]));
+    setOrders(prev => [newOrder, ...prev]);
 
     // 3. Show Success Screen
     setOrderPlaced(true);

@@ -3,10 +3,12 @@ import { Loader2, UserCheck, Search, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { reservationService } from '../../../services/reservationService';
 import { useGlobalState } from '../../../context/GlobalStateContext';
+import { usePms, newId } from '../../../store/pmsStore';
 
 export default function CheckIn() {
   const navigate = useNavigate();
   const { bookings, updateBookingStatus } = useGlobalState();
+  const [, setWhatsappLogs] = usePms('whatsappLogs');
   const [arrivals, setArrivals] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -30,7 +32,7 @@ export default function CheckIn() {
     const welcomeMessage = `Welcome to LUXPMS, ${guestName}! Tap here to view your digital room key and order in-room dining: luxpms.com/guest/${roomNumber}`;
     
     const newLog = {
-      id: 'wa_' + Date.now(),
+      id: newId('wa'),
       timestamp: new Date().toISOString(),
       type: 'check_in',
       guestName: guestName,
@@ -38,8 +40,7 @@ export default function CheckIn() {
       message: welcomeMessage
     };
 
-    const existingLogs = JSON.parse(localStorage.getItem('global_whatsapp_logs')) || [];
-    localStorage.setItem('global_whatsapp_logs', JSON.stringify([...existingLogs, newLog]));
+    setWhatsappLogs(prev => [...prev, newLog]);
     window.dispatchEvent(new Event('whatsapp_log_updated'));
 
     alert("WhatsApp Welcome Message Sent"); 

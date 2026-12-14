@@ -1,24 +1,15 @@
-import { useState, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { MessageCircle, Send, CheckCircle2, LayoutTemplate, Clock, User } from 'lucide-react';
+import { usePms } from '../../../store/pmsStore';
 
 export default function WhatsAppAutomations() {
   const [activeTab, setActiveTab] = useState('logs');
-  const [logs, setLogs] = useState([]);
+  const [rawLogs] = usePms('whatsappLogs');
 
-  useEffect(() => {
-    const fetchLogs = () => {
-      const savedLogs = JSON.parse(localStorage.getItem('global_whatsapp_logs')) || [];
-      // Sort by newest first
-      savedLogs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-      setLogs(savedLogs);
-    };
-    
-    fetchLogs();
-    
-    // Listen for cross-tab or same-window storage updates
-    window.addEventListener('whatsapp_log_updated', fetchLogs);
-    return () => window.removeEventListener('whatsapp_log_updated', fetchLogs);
-  }, []);
+  const logs = useMemo(
+    () => [...rawLogs].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp)),
+    [rawLogs]
+  );
 
   const templates = [
     {

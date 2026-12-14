@@ -1,41 +1,25 @@
 import { useState, useEffect } from 'react';
-import { Loader2, Search, Activity, Filter, Download } from 'lucide-react';
-import { managementService } from '../../../services/managementService';
+import { Search, Activity, Filter, Download } from 'lucide-react';
+import { usePms } from '../../../store/pmsStore';
+
+const defaultLogs = [
+  { id: 'LOG-9942', timestamp: '2026-08-22 19:45:12', user: 'Admin', ip: '192.168.1.105', module: 'Financial', action: 'Night Audit Executed', details: 'Business date advanced to 2026-08-23' },
+  { id: 'LOG-9941', timestamp: '2026-08-22 18:30:00', user: 'Ravi Kumar', ip: '192.168.1.112', module: 'Front Desk', action: 'Check-In', details: 'Guest checked into Room 205 (Res: RES-5001)' },
+  { id: 'LOG-9940', timestamp: '2026-08-22 14:15:22', user: 'Sunita Sharma', ip: '192.168.1.118', module: 'Housekeeping', action: 'Status Update', details: 'Room 101 marked as Clean & Inspected' },
+  { id: 'LOG-9939', timestamp: '2026-08-22 11:05:45', user: 'Admin', ip: '192.168.1.105', module: 'User Management', action: 'Permission Change', details: 'Updated permissions for role: Front Desk Agent' },
+  { id: 'LOG-9938', timestamp: '2026-08-22 09:20:10', user: 'System', ip: 'localhost', module: 'Inventory', action: 'Low Stock Alert', details: 'SKU-301 (King Size Sheets) dropped below minimum level' }
+];
 
 export default function ActivityLogsList() {
-  const [logs, setLogs] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [logs, setLogs] = usePms('activityLogs');
   const [searchQuery, setSearchQuery] = useState('');
   const [moduleFilter, setModuleFilter] = useState('All');
 
-  const defaultLogs = [
-    { id: 'LOG-9942', timestamp: '2026-08-22 19:45:12', user: 'Admin', ip: '192.168.1.105', module: 'Financial', action: 'Night Audit Executed', details: 'Business date advanced to 2026-08-23' },
-    { id: 'LOG-9941', timestamp: '2026-08-22 18:30:00', user: 'Ravi Kumar', ip: '192.168.1.112', module: 'Front Desk', action: 'Check-In', details: 'Guest checked into Room 205 (Res: RES-5001)' },
-    { id: 'LOG-9940', timestamp: '2026-08-22 14:15:22', user: 'Sunita Sharma', ip: '192.168.1.118', module: 'Housekeeping', action: 'Status Update', details: 'Room 101 marked as Clean & Inspected' },
-    { id: 'LOG-9939', timestamp: '2026-08-22 11:05:45', user: 'Admin', ip: '192.168.1.105', module: 'User Management', action: 'Permission Change', details: 'Updated permissions for role: Front Desk Agent' },
-    { id: 'LOG-9938', timestamp: '2026-08-22 09:20:10', user: 'System', ip: 'localhost', module: 'Inventory', action: 'Low Stock Alert', details: 'SKU-301 (King Size Sheets) dropped below minimum level' }
-  ];
-
   useEffect(() => {
-    const fetchLogs = () => {
-      setIsLoading(true);
-      try {
-        const savedLogs = JSON.parse(localStorage.getItem('global_activity_logs'));
-        if (savedLogs && savedLogs.length > 0) {
-          setLogs(savedLogs);
-        } else {
-          setLogs(defaultLogs);
-          localStorage.setItem('global_activity_logs', JSON.stringify(defaultLogs));
-        }
-      } catch (err) {
-        console.error(err);
-        setLogs(defaultLogs);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchLogs();
-  }, []);
+    if (localStorage.getItem('global_activity_logs') === null) {
+      setLogs(defaultLogs);
+    }
+  }, [setLogs]);
 
   const getModuleBadge = (module) => {
     const styles = {
@@ -105,9 +89,7 @@ export default function ActivityLogsList() {
         </div>
 
         {/* Table */}
-        {isLoading ? (
-          <div className="flex justify-center p-24"><Loader2 className="w-10 h-10 text-slate-400 animate-spin" /></div>
-        ) : filteredLogs.length === 0 ? (
+        {filteredLogs.length === 0 ? (
           <div className="p-24 text-center">
             <Activity className="w-12 h-12 mx-auto text-slate-300 mb-3" />
             <p className="text-slate-500 text-sm mt-1">No activity logs found for your criteria.</p>

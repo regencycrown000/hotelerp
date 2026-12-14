@@ -1,24 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useMemo } from 'react';
 import { TrendingUp, CreditCard, Receipt, Download, FileText, Lock } from 'lucide-react';
+import { usePms } from '../../../store/pmsStore';
 
 export default function FinancialReport() {
-  const [reportData, setReportData] = useState({
-    roomRevenue: 0,
-    fbRevenue: 0,
-    totalTax: 0,
-    grandTotal: 0,
-    transactions: []
-  });
+  const [savedBookings] = usePms('bookings');
+  const [savedPosOrders] = usePms('posOrders');
 
-  useEffect(() => {
-    generateReport();
-  }, []);
-
-  const generateReport = () => {
-    // 1. Fetch Data
-    const savedBookings = JSON.parse(localStorage.getItem('global_bookings') || '[]');
-    const savedPosOrders = JSON.parse(localStorage.getItem('global_pos_orders') || '[]');
-
+  const reportData = useMemo(() => {
     let calculatedRoomRevenue = 0;
     let calculatedFbRevenue = 0;
     let combinedTransactions = [];
@@ -66,14 +54,14 @@ export default function FinancialReport() {
     const calculatedTax = totalBaseRevenue * 0.18; // 18% GST
     const calculatedGrandTotal = totalBaseRevenue + calculatedTax;
 
-    setReportData({
+    return {
       roomRevenue: calculatedRoomRevenue,
       fbRevenue: calculatedFbRevenue,
       totalTax: calculatedTax,
       grandTotal: calculatedGrandTotal,
       transactions: combinedTransactions
-    });
-  };
+    };
+  }, [savedBookings, savedPosOrders]);
 
   const handleCloseShift = () => {
     if (window.confirm("Are you sure you want to run the End of Day (EOD) process? This will archive today's transactions and reset the daily ledger.")) {

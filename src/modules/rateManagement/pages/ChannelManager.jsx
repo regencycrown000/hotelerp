@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { RefreshCw, Globe, Activity, CheckCircle2, AlertTriangle, DownloadCloud } from 'lucide-react';
+import { usePms } from '../../../store/pmsStore';
 
 export default function ChannelManager() {
   // --- STATE ---
+  const [, setBookings] = usePms('bookings');
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isFetchingBkg, setIsFetchingBkg] = useState(false);
   
@@ -19,9 +21,6 @@ export default function ChannelManager() {
     
     // Simulating the network delay of hitting the Booking.com Sandbox API
     setTimeout(() => {
-      // 1. Get current master bookings
-      const savedBookings = JSON.parse(localStorage.getItem('global_bookings') || '[]');
-      
       // 2. The "Mock Payload" we pretend we just received from Booking.com
       const newBookingID = `BKG-${Math.floor(Math.random() * 9000000) + 1000000}`;
       const mockOTAData = {
@@ -35,8 +34,7 @@ export default function ChannelManager() {
       };
 
       // 3. Save to Global State
-      const updatedBookings = [mockOTAData, ...savedBookings];
-      localStorage.setItem('global_bookings', JSON.stringify(updatedBookings));
+      setBookings(prev => [mockOTAData, ...prev]);
 
       // 4. Log the successful sync event
       const newLog = {

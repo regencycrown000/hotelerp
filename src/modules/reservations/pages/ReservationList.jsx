@@ -5,9 +5,11 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useGlobalState } from '../../../context/GlobalStateContext';
+import { usePms } from '../../../store/pmsStore';
 
 export default function ReservationList() {
   const { bookings, updateBookingStatus, updateBooking, deleteBooking } = useGlobalState();
+  const [savedRooms] = usePms('rooms');
   
   // State for Filters and Search
   const [searchTerm, setSearchTerm] = useState('');
@@ -20,22 +22,18 @@ export default function ReservationList() {
   // State for UI
   const [updatingId, setUpdatingId] = useState(null);
   const [editingBooking, setEditingBooking] = useState(null); // holds the booking object to edit
-  const [availableRooms, setAvailableRooms] = useState([]); // holds list of rooms for assignment
 
   // Fetch rooms for the dropdown
-  useMemo(() => {
-    const savedRooms = JSON.parse(localStorage.getItem('global_rooms') || '[]');
+  const availableRooms = useMemo(() => {
     if (savedRooms.length > 0) {
-      setAvailableRooms(savedRooms.filter(r => r.status !== 'Occupied' && r.status !== 'Maintenance' && r.condition !== 'Out of Order'));
-    } else {
-      // Fallback
-      setAvailableRooms([
-        { id: '101', type: 'Classic King Room', status: 'Available' },
-        { id: '105', type: 'Classic King Room', status: 'Available' },
-        { id: '204', type: 'Classic King Room', status: 'Available' }
-      ]);
+      return savedRooms.filter(r => r.status !== 'Occupied' && r.status !== 'Maintenance' && r.condition !== 'Out of Order');
     }
-  }, []);
+    return [
+      { id: '101', type: 'Classic King Room', status: 'Available' },
+      { id: '105', type: 'Classic King Room', status: 'Available' },
+      { id: '204', type: 'Classic King Room', status: 'Available' }
+    ];
+  }, [savedRooms]);
 
   const handleStatusChange = (id, newStatus) => {
     setUpdatingId(id);

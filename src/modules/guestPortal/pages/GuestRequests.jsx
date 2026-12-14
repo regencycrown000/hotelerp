@@ -1,22 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { ChevronLeft, MessageSquare, Wind, Droplets, Coffee, Clock, BellRing, CheckCircle2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { usePms } from '../../../store/pmsStore';
 
 export default function GuestRequests() {
   const navigate = useNavigate();
-  const [currentStay, setCurrentStay] = useState(null);
+  const [bookings] = usePms('bookings');
+  const [, setServiceRequests] = usePms('serviceRequests');
+  const currentStay = bookings.find(b => b.status === 'Checked-In') || null;
   const [selectedRequests, setSelectedRequests] = useState([]);
   const [customNote, setCustomNote] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
-
-  useEffect(() => {
-    // Identify the active guest
-    const savedBookings = JSON.parse(localStorage.getItem('global_bookings') || '[]');
-    const activeBooking = savedBookings.find(b => b.status === 'Checked-In');
-    if (activeBooking) {
-      setCurrentStay(activeBooking);
-    }
-  }, []);
 
   const requestOptions = [
     { id: 'req-1', label: 'Fresh Towels', icon: Droplets },
@@ -44,8 +38,7 @@ export default function GuestRequests() {
       status: 'Pending'
     };
 
-    const savedRequests = JSON.parse(localStorage.getItem('global_service_requests') || '[]');
-    localStorage.setItem('global_service_requests', JSON.stringify([newRequest, ...savedRequests]));
+    setServiceRequests(prev => [newRequest, ...prev]);
 
     setIsSubmitted(true);
   };
