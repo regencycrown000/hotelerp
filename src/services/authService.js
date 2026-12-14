@@ -15,7 +15,11 @@ export const authService = {
       const response = await apiClient.post('/login', { email, password });
       return response.data;
     } catch (error) {
-      const message = error.response?.data?.message || 'Invalid email or password.';
+      // No response (server down, suspended, blocked by CORS) is not a wrong password.
+      if (!error.response) {
+        throw new Error('Cannot reach the login server. Please try again later or contact support.');
+      }
+      const message = error.response.data?.message || 'Invalid email or password.';
       throw new Error(message);
     }
   },
