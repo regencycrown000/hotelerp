@@ -43,7 +43,7 @@ const MERGE_ON_FIRST_SYNC = new Set([
 ]);
 const SYNCED = [...WHOLE, ...Object.keys(SPLIT)];
 const SEP = '~';
-const SYNC_VERSION = 3; // must match the API; it refuses other versions with 426
+const SYNC_VERSION = 4; // must match the API; it refuses other versions with 426
 const HEADERS = { headers: { 'X-Sync-Version': String(SYNC_VERSION) } };
 const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 const POLL_MS = 20000;
@@ -187,10 +187,13 @@ function applyRemote(serverKey, value) {
       const arr = readJson(baseKey, []);
       const list = Array.isArray(arr) ? arr : [];
       const at = list.findIndex((r) => r && String(r.id) === id);
-      if (value === null) { if (at >= 0) list.splice(at, 1); }
-      else if (at >= 0) list[at] = value;
-      else list.unshift(value); // new bookings show first, as when created here
-      writeQuietly(baseKey, list);
+      // Replace every local copy with this id, so duplicates left by older versions heal.
+      const rest = list.filter((r) => !(r && String(r.id) === id));
+      if (value !== null) {
+        if (at >= 0) rest.splice(Math.min(at, rest.length), 0, value);
+        else rest.unshift(value); // new records show first, as when created here
+      }
+      writeQuietly(baseKey, rest);
     }
     known[baseKey] = known[baseKey] || new Set();
     if (value === null) known[baseKey].delete(id); else known[baseKey].add(id);

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Plus, Search, Edit, Trash2, DoorClosed, X } from 'lucide-react';
-import { HK_STATUSES, defaultHkLabel, logInventoryChange, normalizeRoom, saveRoomType, usePms, withHkStatus } from '../../../store/pmsStore';
+import { HK_STATUSES, defaultHkLabel, logInventoryChange, normalizeRoom, saveRoomType, usePms, withHkStatus, getActivePropertyId, roomIdFor, readRaw, newId } from '../../../store/pmsStore';
 
 const EMPTY = { id: '', roomNumber: '', categoryName: '', floor: 'Floor 1', status: 'Available', hkStatus: 'Clean' };
 const FLOORS = ['Ground Floor', 'Floor 1', 'Floor 2', 'Floor 3', 'Floor 4', 'Floor 5'];
@@ -24,12 +24,16 @@ export default function RoomsList() {
       alert('Please enter a Room Number and select a Category.');
       return;
     }
-    if (rooms.some((r) => r.roomNumber === roomNumber && r.id !== form.id)) {
-      alert(`Room ${roomNumber} already exists.`);
+    // Room numbers are unique within this hotel only (rooms holds the active hotel's rooms).
+    if (rooms.some((r) => r.roomNumber.trim().toLowerCase() === roomNumber.toLowerCase() && r.id !== form.id)) {
+      alert(`Room ${roomNumber} already exists in this hotel.`);
       return;
     }
-    const saved = withHkStatus(normalizeRoom({ ...form, roomNumber, id: form.id || `RM-${roomNumber}` }), form.hkStatus);
-    setRooms(form.id ? rooms.map((r) => (r.id === form.id ? saved : r)) : [saved, ...rooms]);
+    const propertyId = getActivePropertyId();
+    let id = form.id || roomIdFor(propertyId, roomNumber);
+    if (!form.id && readRaw('rooms').some((r) => r?.id === id)) id = newId(roomIdFor(propertyId, roomNumber)); // never reuse another room's id
+    const saved = withHkStatus(normalizeRoom({ ...form, roomNumber, id, propertyId }), form.hkStatus);
+    setRooms((prev) => (form.id ? prev.map((r) => (r.id === form.id ? saved : r)) : [saved, ...prev]));
 
     // Give the room a default housekeeping label on its category.
     const type = roomTypes.find((t) => t.categoryName === saved.categoryName);
@@ -41,12 +45,12 @@ export default function RoomsList() {
 
   const handleDelete = (room) => {
     if (!window.confirm(`Delete room ${room.roomNumber}?`)) return;
-    setRooms(rooms.filter((rm) => rm.id !== room.id));
+    setRooms((prev) => prev.filter((rm) => rm.id !== room.id));
     logInventoryChange('Room deleted', `${room.roomNumber} (${room.categoryName})`);
   };
 
   const setHk = (room, hkStatus) => {
-    setRooms(rooms.map((r) => (r.id === room.id ? withHkStatus(r, hkStatus) : r)));
+    setRooms((prev) => prev.map((r) => (r.id === room.id ? withHkStatus(r, hkStatus) : r)));
     logInventoryChange('Housekeeping status changed', `${room.roomNumber}: ${room.hkStatus} → ${hkStatus}`);
   };
 

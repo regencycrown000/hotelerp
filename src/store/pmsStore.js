@@ -269,6 +269,15 @@ export function write(name, value, propId = getActivePropertyId()) {
   writeRaw(name, value);
 }
 
+// Room ids must be unique across hotels (each room is its own row on the server).
+// Hotel Skyline Natekal keeps its original "RM-<number>" ids; other hotels get
+// "RM-<HOTEL>-<number>", e.g. RM-CROWN-201.
+export function roomIdFor(propertyId, roomNumber) {
+  const no = String(roomNumber).trim().replace(/[^A-Za-z0-9_-]/g, '-');
+  if (!propertyId || propertyId === SKYLINE_ID) return `RM-${no}`;
+  return `RM-${String(propertyId).replace(/^PROP-/, '').replace(/[^A-Za-z0-9_-]/g, '-')}-${no}`;
+}
+
 export const newId = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
 
 // React hook: [value, setValue]. Re-renders when any page writes the same key
@@ -324,7 +333,7 @@ export function normalizeRoomType(t, i = 0) {
 export function normalizeRoom(r) {
   return {
     ...r,
-    id: r.id || `RM-${r.roomNumber}`,
+    id: r.id || roomIdFor(r.propertyId || SKYLINE_ID, r.roomNumber),
     propertyId: r.propertyId || SKYLINE_ID,
     roomNumber: String(r.roomNumber ?? r.id ?? ''),
     categoryName: r.categoryName || r.category || r.type || '',
