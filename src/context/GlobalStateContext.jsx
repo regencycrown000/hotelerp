@@ -11,8 +11,25 @@ export const GlobalProvider = ({ children }) => {
   });
 
   useEffect(() => {
-    localStorage.setItem('global_bookings', JSON.stringify(bookings));
+    const json = JSON.stringify(bookings);
+    if (localStorage.getItem('global_bookings') !== json) localStorage.setItem('global_bookings', json);
   }, [bookings]);
+
+  // Pick up bookings saved by other pages or synced from other devices.
+  useEffect(() => {
+    const refresh = (e) => {
+      const key = e.detail?.key ?? e.key;
+      if (key !== 'global_bookings') return;
+      const raw = localStorage.getItem('global_bookings') || '[]';
+      setBookings((prev) => (JSON.stringify(prev) === raw ? prev : JSON.parse(raw)));
+    };
+    window.addEventListener('pms-store-change', refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener('pms-store-change', refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, []);
 
   const addBooking = (newBooking) => {
     setBookings((prev) => [newBooking, ...prev]);

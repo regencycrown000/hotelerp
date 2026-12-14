@@ -1,4 +1,4 @@
-// Keeps room & rate data in localStorage in step with the LuxePMS API (Cloudflare D1),
+// Keeps room, rate and booking data in localStorage in step with the LuxePMS API (Cloudflare D1),
 // so every browser and device sees the same rooms, room types, rate plans and rates.
 //
 // How it works:
@@ -15,10 +15,15 @@ import { useAuthStore } from './authStore';
 const SYNCED = [
   'global_room_types', 'global_rooms', 'pms_rate_plans', 'pms_rate_seasons', 'pms_discounts',
   'pms_ota_discounts', 'pms_linked_rates', 'pms_discount_settings', 'pms_one_click',
-  'pms_rate_logs', 'pms_inventory_logs', 'pms_channel_rates',
+  'pms_rate_logs', 'pms_inventory_logs', 'pms_channel_rates', 'global_bookings',
 ];
-const RATES = 'pms_channel_rates'; // object keyed by planId; synced as one server key per plan
+// Keys stored on the server one record per row ("<key>~<id>"), so people editing
+// different records at the same time don't overwrite each other.
+//   object: { [id]: value }   (channel rates, keyed by rate plan)
+//   array:  [{ id, ... }]     (bookings, keyed by booking id)
+const SPLIT = { pms_channel_rates: 'object', global_bookings: 'array' };
 const SEP = '~';
+const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 const POLL_MS = 20000;
 const PUSH_DELAY_MS = 700;
 const CHANGE_EVENT = 'pms-store-change';
@@ -28,6 +33,7 @@ const isSynced = (key) => SYNCED.includes(key);
 const store = window.localStorage;
 const rawSet = Storage.prototype.setItem;
 const rawRemove = Storage.prototype.removeItem;
+const rawGet = Storage.prototype.getItem;
 
 let running = false;
 let ready = false;       // first pull finished; until then the server copy must win
@@ -37,7 +43,9 @@ let pollTimer = null;
 let applyingRemote = false;
 const pushTimers = {};   // base key -> timer
 const pending = new Set(); // base keys with local changes not yet on the server
+const generation = {};   // base key -> count of local changes, to spot edits made during a push
 const synced = {};       // server key -> JSON last known to match the server
+const known = {};        // split base key -> Set of record ids this browser has seen locally
 let status = 'idle';     // idle | syncing | synced | offline
 
 export const getSyncStatus = () => status;
@@ -47,22 +55,41 @@ function setStatus(s) {
   window.dispatchEvent(new CustomEvent(STATUS_EVENT, { detail: s }));
 }
 
+function readJson(key, fallback) {
+  try { return JSON.parse(store.getItem(key)) ?? fallback; } catch { return fallback; }
+}
+
+// Records of a split key as { id: json }.
+function recordsOf(baseKey) {
+  const out = {};
+  if (SPLIT[baseKey] === 'object') {
+    const obj = readJson(baseKey, {});
+    for (const id of Object.keys(obj)) if (SAFE_ID.test(id)) out[id] = JSON.stringify(obj[id]);
+  } else {
+    const arr = readJson(baseKey, []);
+    if (Array.isArray(arr)) for (const r of arr) if (r && SAFE_ID.test(String(r.id))) out[String(r.id)] = JSON.stringify(r);
+  }
+  return out;
+}
+
 // Split a base key's current local value into the documents stored on the server.
 function partsOf(baseKey) {
-  const raw = store.getItem(baseKey);
-  if (baseKey !== RATES) return { [baseKey]: raw === null ? 'null' : raw };
-  let obj = {};
-  try { obj = JSON.parse(raw) || {}; } catch { /* keep empty */ }
+  if (!SPLIT[baseKey]) {
+    const raw = store.getItem(baseKey);
+    return { [baseKey]: raw === null ? 'null' : raw };
+  }
+  const recs = recordsOf(baseKey);
   const parts = {};
-  for (const planId of Object.keys(obj)) parts[`${RATES}${SEP}${planId}`] = JSON.stringify(obj[planId]);
-  // Plans that disappeared locally must be deleted on the server too.
-  for (const k of Object.keys(synced)) if (k.startsWith(RATES + SEP) && !(k in parts)) parts[k] = 'null';
+  for (const [id, json] of Object.entries(recs)) parts[baseKey + SEP + id] = json;
+  // Records this browser had and has since removed are deleted on the server too.
+  for (const id of known[baseKey] || []) if (!(id in recs)) parts[baseKey + SEP + id] = 'null';
   return parts;
 }
 
 async function push(baseKey) {
   delete pushTimers[baseKey];
   if (!running) return;
+  const gen = generation[baseKey];
   const parts = partsOf(baseKey);
   setStatus('syncing');
   try {
@@ -73,11 +100,12 @@ async function push(baseKey) {
       // Our own write: skip past it on the next pull only if nothing else changed in between.
       if (res.data.version === cursor + 1) cursor = res.data.version;
     }
-    pending.delete(baseKey);
+    if (SPLIT[baseKey]) known[baseKey] = new Set(Object.keys(recordsOf(baseKey)));
+    if (generation[baseKey] === gen) pending.delete(baseKey); // else a newer push is queued
     setStatus(pending.size ? 'syncing' : 'synced');
   } catch (err) {
     handleError(err);
-    pushTimers[baseKey] = setTimeout(() => push(baseKey), 10000); // retry
+    if (running) pushTimers[baseKey] = setTimeout(() => push(baseKey), 10000); // retry
   }
 }
 
@@ -85,30 +113,50 @@ function schedulePush(baseKey) {
   if (!running || applyingRemote) return;
   if (!ready) { earlyWrites.add(baseKey); return; }
   pending.add(baseKey);
+  generation[baseKey] = (generation[baseKey] || 0) + 1;
   clearTimeout(pushTimers[baseKey]);
   pushTimers[baseKey] = setTimeout(() => push(baseKey), PUSH_DELAY_MS);
+}
+
+function writeQuietly(key, value) {
+  applyingRemote = true;
+  try {
+    if (value === undefined) rawRemove.call(store, key);
+    else rawSet.call(store, key, JSON.stringify(value));
+  } finally {
+    applyingRemote = false;
+  }
 }
 
 // Write a server value into localStorage without echoing it back to the server.
 function applyRemote(serverKey, value) {
   const json = value === null ? 'null' : JSON.stringify(value);
+  const previous = synced[serverKey];
   synced[serverKey] = json;
-  const [baseKey, planId] = serverKey.split(SEP);
-  if (pending.has(baseKey)) return; // local edits waiting to upload win
-  applyingRemote = true;
-  try {
-    if (planId) {
-      let obj = {};
-      try { obj = JSON.parse(store.getItem(RATES)) || {}; } catch { /* keep empty */ }
-      if (value === null) delete obj[planId]; else obj[planId] = value;
-      rawSet.call(store, RATES, JSON.stringify(obj));
-    } else if (value === null) {
-      rawRemove.call(store, baseKey);
+  const [baseKey, id] = serverKey.split(SEP);
+
+  if (!SPLIT[baseKey] || !id) {
+    if (pending.has(baseKey)) return; // local edits waiting to upload win
+    writeQuietly(baseKey, value === null ? undefined : value);
+  } else {
+    const localJson = recordsOf(baseKey)[id];
+    // This record was changed or deleted here and not uploaded yet: keep the local version.
+    if (pending.has(baseKey) && localJson !== previous) return;
+    if (SPLIT[baseKey] === 'object') {
+      const obj = readJson(baseKey, {});
+      if (value === null) delete obj[id]; else obj[id] = value;
+      writeQuietly(baseKey, obj);
     } else {
-      rawSet.call(store, baseKey, json);
+      const arr = readJson(baseKey, []);
+      const list = Array.isArray(arr) ? arr : [];
+      const at = list.findIndex((r) => r && String(r.id) === id);
+      if (value === null) { if (at >= 0) list.splice(at, 1); }
+      else if (at >= 0) list[at] = value;
+      else list.unshift(value); // new bookings show first, as when created here
+      writeQuietly(baseKey, list);
     }
-  } finally {
-    applyingRemote = false;
+    known[baseKey] = known[baseKey] || new Set();
+    if (value === null) known[baseKey].delete(id); else known[baseKey].add(id);
   }
   window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: { key: baseKey } }));
 }
@@ -125,10 +173,12 @@ async function pull({ first = false } = {}) {
     cursor = Math.max(cursor, data.cursor);
     if (first) {
       ready = true;
-      // Upload anything this browser has that the server doesn't yet. Keys the server
-      // already has keep the server copy, even if a page rewrote them while loading.
       for (const key of SYNCED) {
-        if (!serverBases.has(key) && store.getItem(key) !== null) schedulePush(key);
+        if (store.getItem(key) === null) continue;
+        // Split keys merge: records only this browser has are uploaded, so bookings
+        // made on different devices before syncing are all kept.
+        // Other keys: the server copy wins; upload only if the server has none yet.
+        if (SPLIT[key] || !serverBases.has(key)) schedulePush(key);
       }
       earlyWrites.clear();
     }
@@ -166,6 +216,7 @@ function stop() {
   for (const k of Object.keys(pushTimers)) delete pushTimers[k];
   pending.clear();
   for (const k of Object.keys(synced)) delete synced[k];
+  for (const k of Object.keys(known)) delete known[k];
   setStatus('idle');
 }
 
@@ -175,13 +226,19 @@ export function installSync() {
   installed = true;
 
   // Notice every write to a synced key, whichever page makes it.
+  // Also announce the change, so lists held in React state (e.g. bookings) refresh.
+  const changed = (key) => {
+    schedulePush(key);
+    window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: { key } }));
+  };
   Storage.prototype.setItem = function (key, value) {
+    const before = this === store && isSynced(key) ? rawGet.call(this, key) : null;
     rawSet.call(this, key, value);
-    if (this === store && isSynced(key)) schedulePush(key);
+    if (this === store && isSynced(key) && before !== String(value)) changed(key);
   };
   Storage.prototype.removeItem = function (key) {
     rawRemove.call(this, key);
-    if (this === store && isSynced(key)) schedulePush(key);
+    if (this === store && isSynced(key)) changed(key);
   };
 
   window.addEventListener('focus', () => pull({ first: !ready }));

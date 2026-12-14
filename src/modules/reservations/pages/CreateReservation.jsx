@@ -107,7 +107,8 @@ export default function CreateReservation() {
     
     // Simulate API delay
     setTimeout(() => {
-      const newId = `RES-${Math.floor(Math.random() * 90000) + 10000}`;
+      // Unique across devices: time-based plus random, e.g. RES-MXP3K2A7Q41.
+      const newId = `RES-${Date.now().toString(36).toUpperCase()}${Math.floor(Math.random() * 1296).toString(36).toUpperCase()}`;
       const guestName = guests.find(g => g.id === formData.guestId)?.name || "Guest";
       
       const newBooking = {
