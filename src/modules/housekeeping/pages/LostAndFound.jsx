@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Loader2, Search, Plus, PackageSearch, CheckCircle2, Trash2, Box } from 'lucide-react';
-import { housekeepingService } from '../../../services/housekeepingService';
+import { newId, usePms } from '../../../store/pmsStore';
 
 export default function LostAndFound() {
-  const [items, setItems] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [items, setItems] = usePms('lostAndFound');
+  const isLoading = false;
+  const isSubmitting = false;
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('In Storage');
   const [showAddForm, setShowAddForm] = useState(false);
@@ -14,42 +14,16 @@ export default function LostAndFound() {
     location: '', description: '', foundBy: '', guestContacted: 'No', status: 'In Storage'
   });
 
-  useEffect(() => {
-    const fetchItems = async () => {
-      try {
-        setIsLoading(true);
-        const data = await housekeepingService.getLostFoundItems();
-        setItems(data);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchItems();
-  }, []);
-
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      await housekeepingService.logItem(formData);
-      alert('Item successfully logged in the vault!');
-      
-      const newItem = {
-        id: `LF-${Math.floor(Math.random() * 10000)}`,
-        dateFound: new Date().toISOString().split('T')[0],
-        ...formData
-      };
-      
-      setItems(prev => [newItem, ...prev]);
-      setFormData({ location: '', description: '', foundBy: '', guestContacted: 'No', status: 'In Storage' });
-      setShowAddForm(false);
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      setIsSubmitting(false);
-    }
+    const entry = {
+      id: newId('LF'),
+      ...formData,
+      dateFound: new Date().toISOString().split('T')[0],
+    };
+    setItems(prev => [entry, ...prev]);
+    setFormData({ location: '', description: '', foundBy: '', guestContacted: 'No', status: 'In Storage' });
+    setShowAddForm(false);
   };
 
   const filteredItems = items.filter(item => {

@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Loader2, Plus, Globe, Percent } from 'lucide-react';
-import { rateManagementService } from '../../../services/rateManagementService';
+import { logRateChange, newId, usePms } from '../../../store/pmsStore';
 
 export default function ExpediaPromotion() {
-  const [promotions, setPromotions] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [promotions, setPromotions] = usePms('expediaPromotions');
+  const isLoading = false;
+  const isSubmitting = false;
 
   const [formData, setFormData] = useState({
     promoName: '',
@@ -18,36 +18,15 @@ export default function ExpediaPromotion() {
     minimumStay: 1
   });
 
-  useEffect(() => {
-    const fetchPromos = async () => {
-      try {
-        setIsLoading(true);
-        const data = await rateManagementService.getExpediaPromotions();
-        setPromotions(data);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchPromos();
-  }, []);
-
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      await rateManagementService.createExpediaPromotion(formData);
-      alert('Expedia Promotion mapped and created!');
-      setFormData({
-        promoName: '', discountPercentage: '', travelStartDate: '', travelEndDate: '', 
-        bookingStartDate: '', bookingEndDate: '', audienceTarget: 'All Travelers', minimumStay: 1
-      });
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      setIsSubmitting(false);
-    }
+    const entry = { id: newId('EXP'), ...formData, status: 'Active' };
+    setPromotions([...promotions, entry]);
+    logRateChange('Expedia promotion created', `${entry.promoName} (${entry.discountPercentage}%)`);
+    setFormData({
+      promoName: '', discountPercentage: '', travelStartDate: '', travelEndDate: '', 
+      bookingStartDate: '', bookingEndDate: '', audienceTarget: 'All Travelers', minimumStay: 1
+    });
   };
 
   return (

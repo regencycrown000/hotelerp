@@ -1,29 +1,32 @@
 import { useState, useEffect } from 'react';
 import { Loader2, GripVertical, Search, ArrowRight, X } from 'lucide-react';
-import { housekeepingService } from '../../../services/housekeepingService';
+import { usePms } from '../../../store/pmsStore';
+
+const DEFAULT_MASTER = [
+  { id: 'HK-1', name: 'Change Bed Linen & Pillowcases' },
+  { id: 'HK-2', name: 'Sanitize Bathroom & Toiletries' },
+  { id: 'HK-3', name: 'Vacuum & Mop Floor' },
+  { id: 'HK-4', name: 'Refill Minibar & Water Bottles' },
+  { id: 'HK-5', name: 'Check AC, TV & Lighting' },
+];
 
 export default function HousekeepingSetup() {
-  const [masterList, setMasterList] = useState([]);
+  const [roomTypes, setRoomTypes] = usePms('roomTypes');
+  const [masterList] = useState(DEFAULT_MASTER);
   const [roomMappings, setRoomMappings] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const isLoading = false;
   const [searchTerm, setSearchTerm] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setIsLoading(true);
-        const data = await housekeepingService.getSetupData();
-        setMasterList(data.masterChecklist);
-        setRoomMappings(data.roomMappings);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchData();
-  }, []);
+    setRoomMappings(
+      roomTypes.map((rt) => ({
+        categoryId: rt.id,
+        categoryName: rt.categoryName,
+        checklist: rt.hkChecklist || [],
+      }))
+    );
+  }, [roomTypes]);
 
   // Drag and Drop Handlers
   const handleDragStart = (e, item) => {
@@ -63,16 +66,12 @@ export default function HousekeepingSetup() {
     }));
   };
 
-  const handleSave = async () => {
+  const handleSave = () => {
     setIsSaving(true);
-    try {
-      await housekeepingService.saveSetupMappings(roomMappings);
-      alert('Mappings successfully saved!');
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      setIsSaving(false);
-    }
+    const byId = new Map(roomMappings.map((m) => [m.categoryId, m.checklist]));
+    setRoomTypes(roomTypes.map((rt) => ({ ...rt, hkChecklist: byId.get(rt.id) || [] })));
+    setIsSaving(false);
+    alert('Mappings successfully saved!');
   };
 
   const filteredMasterList = masterList.filter(item => 

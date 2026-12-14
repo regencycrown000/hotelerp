@@ -1,23 +1,25 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Save, ArrowLeft, Loader2, Calendar, Users, Tag, PlusCircle, UserPlus } from 'lucide-react';
-import { guestService } from '../../../services/guestService';
-import { reservationService } from '../../../services/reservationService';
 import { useGlobalState } from '../../../context/GlobalStateContext';
-import { datesBetween, getRate, normalizeRoom, read, usePms } from '../../../store/pmsStore';
+import { datesBetween, getRate, usePms } from '../../../store/pmsStore';
 
 export default function CreateReservation() {
   const navigate = useNavigate();
   const { addBooking } = useGlobalState();
-  const [guests, setGuests] = useState([]);
+  const [guests] = usePms('guests');
+  const [rawRooms] = usePms('rooms');
   const [roomTypes] = usePms('roomTypes');
   const [ratePlans] = usePms('ratePlans');
   const [channelRates] = usePms('rates');
-  const [isLoadingGuests, setIsLoadingGuests] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [customDiscount, setCustomDiscount] = useState('');
   const [specificRoom, setSpecificRoom] = useState('');
-  const [availableRooms, setAvailableRooms] = useState([]);
+
+  const availableRooms = useMemo(
+    () => rawRooms.filter(r => r.status !== 'Occupied' && r.status !== 'Maintenance' && r.hkStatus !== 'Repair Required' && r.hkStatus !== 'Closed for Maintenance'),
+    [rawRooms]
+  );
 
   // Mock database of available Add-Ons
   const availableAddOns = [
@@ -29,7 +31,7 @@ export default function CreateReservation() {
 
   const [formData, setFormData] = useState({
     guestId: '',
-    roomTypeId: read('roomTypes')[0]?.id || '',
+    roomTypeId: '',
     mealPlan: 'EP',
     checkIn: '',
     checkOut: '',
@@ -37,36 +39,17 @@ export default function CreateReservation() {
     extraAdults: 0,
     children: 0,
     promoCode: '',
-    addOns: [] // NEW: Array to hold selected add-ons
+    addOns: []
   });
 
   useEffect(() => {
-    const fetchGuests = async () => {
-      // Pull from local storage to sync with GuestDirectory
-      const savedGuests = JSON.parse(localStorage.getItem('global_guests') || '[]');
-      if (savedGuests.length > 0) {
-        setGuests(savedGuests);
-        setFormData(prev => ({ ...prev, guestId: savedGuests[0].id }));
-        setIsLoadingGuests(false);
-      } else {
-        try {
-          const data = await guestService.getAllGuests();
-          setGuests(data);
-          if (data.length > 0) setFormData(prev => ({ ...prev, guestId: data[0].id }));
-        } catch (e) {
-          console.error(e);
-        } finally {
-          setIsLoadingGuests(false);
-        }
-      }
-
-      // Fetch global rooms for the dropdown
-      // Rooms come from Rooms List; skip occupied rooms and rooms closed by housekeeping.
-      setAvailableRooms(read('rooms').map(normalizeRoom).filter(r =>
-        r.status !== 'Occupied' && r.status !== 'Maintenance' && r.hkStatus !== 'Repair Required' && r.hkStatus !== 'Closed for Maintenance'));
-    };
-    fetchGuests();
-  }, []);
+    setFormData(prev => ({
+      ...prev,
+      guestId: guests.some(g => g.id === prev.guestId) ? prev.guestId : (guests[0]?.id || ''),
+      roomTypeId: roomTypes.some(t => t.id === prev.roomTypeId) ? prev.roomTypeId : (roomTypes[0]?.id || ''),
+    }));
+    setSpecificRoom('');
+  }, [guests, roomTypes]);
 
   const handleAddOnToggle = (addon) => {
     setFormData(prev => {
@@ -152,24 +135,23 @@ export default function CreateReservation() {
             
             <section>
               <h3 className="text-lg font-bold text-slate-900 border-b border-slate-100 pb-2 mb-4">Guest Selection</h3>
-              {isLoadingGuests ? <Loader2 className="animate-spin w-5 h-5 text-brand-600" /> : (
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Guest Selection *</label>
-                  <div className="flex gap-2">
-                    <select value={formData.guestId} onChange={e => setFormData({...formData, guestId: e.target.value})} className="flex-1 border border-slate-300 rounded px-3 py-2 text-sm focus:ring-[#000082] bg-white">
-                      {guests.map(g => <option key={g.id} value={g.id}>{g.name} ({g.email})</option>)}
-                    </select>
-                    
-                    <button 
-                      type="button"
-                      onClick={() => navigate('/guests/directory')} 
-                      className="flex items-center px-4 py-2 bg-slate-100 text-[#000082] font-bold text-sm rounded border border-slate-200 hover:bg-slate-200 transition-colors whitespace-nowrap"
-                    >
-                      <UserPlus className="w-4 h-4 mr-2" /> New Guest
-                    </button>
-                  </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Guest Selection *</label>
+                <div className="flex gap-2">
+                  <select value={formData.guestId} onChange={e => setFormData({...formData, guestId: e.target.value})} className="flex-1 border border-slate-300 rounded px-3 py-2 text-sm focus:ring-[#000082] bg-white">
+                    {guests.length === 0 && <option value="">Walk-in Guest (or add in Guest Directory)</option>}
+                    {guests.map(g => <option key={g.id} value={g.id}>{g.name} ({g.email})</option>)}
+                  </select>
+                  
+                  <button 
+                    type="button"
+                    onClick={() => navigate('/guests/directory')} 
+                    className="flex items-center px-4 py-2 bg-slate-100 text-[#000082] font-bold text-sm rounded border border-slate-200 hover:bg-slate-200 transition-colors whitespace-nowrap"
+                  >
+                    <UserPlus className="w-4 h-4 mr-2" /> New Guest
+                  </button>
                 </div>
-              )}
+              </div>
             </section>
 
             <section>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { IndianRupee, MessageCircle, Package } from 'lucide-react';
-import { getRate, isoDate, usePms } from '../../store/pmsStore';
+import { Building2, Check, ChevronDown, IndianRupee, MessageCircle, Package } from 'lucide-react';
+import { getRate, isoDate, isAdminUser, useActiveProperty, usePms } from '../../store/pmsStore';
 import { getSyncStatus, STATUS_EVENT } from '../../store/sync';
 
 function Popover({ icon: Icon, label, badge, children, width = 'w-80' }) {
@@ -142,5 +142,77 @@ export function SyncStatus() {
     <span role="status" title={s.title} className="flex items-center gap-1.5 text-xs font-bold text-slate-500 px-1">
       <span className={`w-2 h-2 rounded-full ${s.cls}`} aria-hidden="true" /> {s.text}
     </span>
+  );
+}
+
+// Hotel switcher in the top bar (left of "Saved").
+export function HotelSwitcher() {
+  const navigate = useNavigate();
+  const { property, properties, setActiveProperty } = useActiveProperty();
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const admin = isAdminUser();
+
+  useEffect(() => {
+    const close = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, []);
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-label="Switch active hotel"
+        className="flex items-center gap-2 px-3 py-1.5 text-xs font-bold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-md transition-colors max-w-[220px]"
+      >
+        <Building2 className="w-4 h-4 text-[#000082] shrink-0" />
+        <span className="truncate">{property?.name || 'Select Hotel'}</span>
+        <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+      </button>
+      {open && (
+        <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-lg border border-slate-200 z-50 py-1">
+          <div className="px-3 py-2 border-b border-slate-100 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+            Active Property
+          </div>
+          <div className="max-h-64 overflow-y-auto divide-y divide-slate-50">
+            {properties.map((p) => {
+              const active = p.id === property?.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveProperty(p.id);
+                    setOpen(false);
+                  }}
+                  className={`w-full px-3 py-2.5 text-left flex items-center justify-between text-sm hover:bg-slate-50 transition-colors ${active ? 'bg-indigo-50/60 text-[#000082] font-bold' : 'text-slate-700'}`}
+                >
+                  <div className="min-w-0 pr-2">
+                    <div className="truncate">{p.name}</div>
+                    <div className="text-[11px] text-slate-400 font-normal truncate">{p.city || p.code}</div>
+                  </div>
+                  {active && <Check className="w-4 h-4 text-[#000082] shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+          {admin && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                navigate('/properties');
+              }}
+              className="w-full px-3 py-2 text-xs font-bold text-[#000082] border-t border-slate-100 hover:bg-slate-50 text-center"
+            >
+              Manage Properties
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

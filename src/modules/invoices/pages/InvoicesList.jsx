@@ -1,27 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Loader2, Search, FileText, Download, Eye, Plus } from 'lucide-react';
-import { financialService } from '../../../services/financialService';
+import { useActiveProperty, usePms } from '../../../store/pmsStore';
 
 export default function InvoicesList() {
-  const [invoices, setInvoices] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { property } = useActiveProperty();
+  const [invoices] = usePms('invoices');
+  const isLoading = false;
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
-
-  useEffect(() => {
-    const fetchInvoices = async () => {
-      try {
-        setIsLoading(true);
-        const data = await financialService.getInvoices();
-        setInvoices(data);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchInvoices();
-  }, []);
 
   const formatINR = (amount) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
 
@@ -49,7 +35,7 @@ export default function InvoicesList() {
       {/* HEADER */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Invoices & Billing</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{property?.name} – Invoices & Billing</h1>
           <p className="text-sm text-slate-500 mt-1">Manage guest folios, corporate billing, and outstanding balances.</p>
         </div>
         <button className="flex items-center px-5 py-2.5 bg-[#000082] text-white rounded-lg text-sm font-bold hover:bg-blue-900 transition-colors shadow-sm">

@@ -17,7 +17,7 @@ export function loadAll() {
     rooms: read('rooms').map(normalizeRoom),
     rateLogs: read('rateLogs'),
     inventoryLogs: read('inventoryLogs'),
-    activityLogs: (() => { try { return JSON.parse(localStorage.getItem('global_activity_logs') || '[]'); } catch { return []; } })(),
+    activityLogs: read('activityLogs'),
   };
 }
 

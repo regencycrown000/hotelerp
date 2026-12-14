@@ -1,38 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Loader2, ClipboardList, User, CheckCircle2, Clock, AlertCircle } from 'lucide-react';
-import { housekeepingService } from '../../../services/housekeepingService';
+import { usePms } from '../../../store/pmsStore';
 
 export default function CleaningTasks() {
-  const [tasks, setTasks] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [tasks, setTasks] = usePms('cleaningTasks');
+  const isLoading = false;
   const [filter, setFilter] = useState('All');
 
   // Mock list of housekeeping staff for assignment dropdowns
   const staffList = ["Unassigned", "Maria G.", "Sarah Connor", "John D.", "Elena R."];
 
-  useEffect(() => {
-    const fetchTasks = async () => {
-      try {
-        setIsLoading(true);
-        const data = await housekeepingService.getCleaningTasks();
-        setTasks(data);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchTasks();
-  }, []);
-
-  const handleUpdateTask = async (taskId, field, value) => {
-    // Optimistic UI update
+  const handleUpdateTask = (taskId, field, value) => {
     setTasks(prev => prev.map(t => t.id === taskId ? { ...t, [field]: value } : t));
-    try {
-      await housekeepingService.updateTask(taskId, { [field]: value });
-    } catch (err) {
-      alert("Failed to update task.");
-    }
   };
 
   const filteredTasks = filter === 'All' ? tasks : tasks.filter(t => t.status === filter);

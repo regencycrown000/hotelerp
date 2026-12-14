@@ -14,8 +14,10 @@ import { useAuthStore } from './authStore';
 // Everything the app saves in the browser, except the login itself.
 // Whole keys are one document each: setup data that managers change.
 const WHOLE = [
+  'pms_properties', 'pms_users', 'pms_roles',
   'global_room_types', 'pms_rate_plans', 'pms_rate_seasons', 'pms_discounts', 'pms_ota_discounts',
   'pms_linked_rates', 'pms_discount_settings', 'pms_one_click', 'pms_services',
+  'pms_payment_options', 'pms_addons', 'pms_mlos', 'pms_expedia_promotions',
 ];
 // Split keys are stored one record per row ("<key>~<id>"), so people editing
 // different records at the same time don't overwrite each other.
@@ -27,6 +29,9 @@ const SPLIT = {
   global_menu_items: 'array', global_inventory: 'array', global_service_requests: 'array',
   global_maintenance: 'array', global_whatsapp_logs: 'array', global_activity_logs: 'array',
   global_campaigns: 'array', pms_rate_logs: 'array', pms_inventory_logs: 'array',
+  pms_payments: 'array', pms_invoices: 'array', pms_petty_cash: 'array', pms_money_requests: 'array',
+  pms_night_audits: 'array', pms_cleaning_tasks: 'array', pms_inspections: 'array',
+  pms_lost_and_found: 'array', pms_suppliers: 'array', pms_stock_movements: 'array', pms_travel_agents: 'array',
 };
 // On a browser's first sync, records that only it has are uploaded for these keys
 // (bookings, guests, orders... made before syncing are all kept). For other keys,
@@ -38,7 +43,7 @@ const MERGE_ON_FIRST_SYNC = new Set([
 ]);
 const SYNCED = [...WHOLE, ...Object.keys(SPLIT)];
 const SEP = '~';
-const SYNC_VERSION = 2; // must match the API; it refuses other versions with 426
+const SYNC_VERSION = 3; // must match the API; it refuses other versions with 426
 const HEADERS = { headers: { 'X-Sync-Version': String(SYNC_VERSION) } };
 const SAFE_ID = /^[A-Za-z0-9_-]{1,80}$/;
 const POLL_MS = 20000;
@@ -53,6 +58,7 @@ const rawRemove = Storage.prototype.removeItem;
 const rawGet = Storage.prototype.getItem;
 
 let running = false;
+let afterFirstPull = [];
 let ready = false;       // first pull finished; until then the server copy must win
 const earlyWrites = new Set(); // keys written locally before the first pull finished
 let cursor = 0;
@@ -219,6 +225,11 @@ async function pull({ first = false } = {}) {
         if (keep.length) schedulePush(key);
       }
       earlyWrites.clear();
+      // Now that this browser holds the shared data, run migrations on it; their
+      // writes are uploaded like any other change.
+      for (const fn of afterFirstPull) {
+        try { fn(); } catch (e) { console.error('Migration after sync failed', e); }
+      }
     }
     setStatus(pending.size ? 'syncing' : 'synced');
   } catch (err) {
@@ -269,9 +280,11 @@ function stop() {
 }
 
 let installed = false;
-export function installSync() {
+// options.afterFirstPull: functions to run once this browser has the server's data.
+export function installSync({ afterFirstPull: hooks = [] } = {}) {
   if (installed) return;
   installed = true;
+  afterFirstPull = hooks;
 
   // Notice every write to a synced key, whichever page makes it.
   // Also announce the change, so lists held in React state (e.g. bookings) refresh.

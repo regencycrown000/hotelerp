@@ -7,18 +7,9 @@ import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell
 } from 'recharts';
-import { isoDate, usePms } from '../../../store/pmsStore';
-
-// Dummy data for the weekly revenue chart
-const revenueData = [
-  { name: 'Mon', revenue: 42000 },
-  { name: 'Tue', revenue: 58000 },
-  { name: 'Wed', revenue: 48000 },
-  { name: 'Thu', revenue: 65000 },
-  { name: 'Fri', revenue: 82000 },
-  { name: 'Sat', revenue: 95000 },
-  { name: 'Sun', revenue: 78000 },
-];
+import { datesBetween, isoDate, useActiveProperty, usePms } from '../../../store/pmsStore';
+import { useAuthStore } from '../../../store/authStore';
+import { downloadCsv, revenueReport, toCsv } from '../../reports/reportData';
 
 const sparklineData1 = [{v: 10}, {v: 15}, {v: 12}, {v: 18}, {v: 14}, {v: 20}];
 const sparklineData2 = [{v: 8}, {v: 25}, {v: 15}, {v: 28}, {v: 18}, {v: 30}];
@@ -26,6 +17,9 @@ const sparklineData3 = [{v: 30}, {v: 20}, {v: 25}, {v: 10}, {v: 15}, {v: 5}];
 const sparklineData4 = [{v: 50}, {v: 55}, {v: 45}, {v: 60}, {v: 58}, {v: 68}];
 
 export default function Dashboard() {
+  const { property } = useActiveProperty();
+  const user = useAuthStore((s) => s.user);
+  const [weekRange, setWeekRange] = useState('This Week');
   const [stats, setStats] = useState({
     availableRooms: 0,
     totalRooms: 0,
@@ -49,13 +43,16 @@ export default function Dashboard() {
 
   const [todaysActivity, setTodaysActivity] = useState([]);
   const [recentLog, setRecentLog] = useState([]);
-  const [totalRevenue, setTotalRevenue] = useState(0);
+  const [weeklyRevenue, setWeeklyRevenue] = useState(0);
+  const [revenueDelta, setRevenueDelta] = useState(0);
+  const [revenueChartData, setRevenueChartData] = useState([]);
 
   useEffect(() => {
     const loadDashboardData = () => {
-      const today = isoDate(new Date());
+      const todayDate = new Date();
+      const today = isoDate(todayDate);
 
-      // 3. Calculate Room Breakdown
+      // 3. Calculate Room Breakdown (active property only)
       let available = 0, occupied = 0, dirty = 0, outOfOrder = 0;
       activeRooms.forEach(room => {
         if (room.status === 'Occupied') occupied++;
@@ -70,19 +67,16 @@ export default function Dashboard() {
 
       setRoomBreakdown({ available, occupied, reserved, cleaning: 0, dirty, outOfOrder });
 
-      // 4. Calculate Arrivals & Departures
+      // 4. Calculate Arrivals & Departures (active property only)
       let arrivalsCount = 0;
       let departuresCount = 0;
       const activityTable = [];
-      let revenue = 0;
 
       bookings.forEach(b => {
         const checkIn = b.checkIn || (b.stayDates ? b.stayDates.split(' to ')[0] : null);
         const checkOut = b.checkOut || (b.stayDates ? b.stayDates.split(' to ')[1] : null);
-        
-        revenue += Number(b.total || 0);
 
-        if (!checkIn || !checkOut) return;
+        if (!checkIn || !checkOut || ['Cancelled', 'No-Show'].includes(b.status)) return;
         
         if (checkIn === today) {
           arrivalsCount++;
@@ -96,8 +90,26 @@ export default function Dashboard() {
           activityTable.push({ ...b, type: 'In-House' });
         }
       });
-      
-      orders.forEach(o => revenue += Number(o.total || 0));
+
+      // Weekly Revenue (This Week = last 7 days, Last Week = 7 days before that)
+      const offsetDays = weekRange === 'Last Week' ? 7 : 0;
+      const periodEnd = new Date(todayDate.getTime() - offsetDays * 86400000);
+      const periodStart = new Date(periodEnd.getTime() - 6 * 86400000);
+      const prevEnd = new Date(periodStart.getTime() - 86400000);
+      const prevStart = new Date(prevEnd.getTime() - 6 * 86400000);
+
+      const days = datesBetween(isoDate(periodStart), isoDate(periodEnd));
+      const chart = days.map((d) => ({
+        name: new Date(`${d}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short' }),
+        revenue: revenueReport({ bookings, orders }, d, d).totals.total,
+      }));
+      const currentTotal = revenueReport({ bookings, orders }, isoDate(periodStart), isoDate(periodEnd)).totals.total;
+      const prevTotal = revenueReport({ bookings, orders }, isoDate(prevStart), isoDate(prevEnd)).totals.total;
+      const pct = prevTotal > 0 ? Math.round(((currentTotal - prevTotal) / prevTotal) * 1000) / 10 : (currentTotal > 0 ? 100 : 0);
+
+      setRevenueChartData(chart);
+      setWeeklyRevenue(currentTotal);
+      setRevenueDelta(pct);
 
       setStats({
         availableRooms: available,
@@ -107,7 +119,6 @@ export default function Dashboard() {
         occupancyRate: occupancy
       });
       
-      setTotalRevenue(revenue);
       setTodaysActivity(activityTable.slice(0, 5));
 
       // 5. Generate Recent Activity Log
@@ -119,22 +130,22 @@ export default function Dashboard() {
           icon: 'booking',
           title: b.status === 'Checked-In' ? 'Guest checked in' : 'Reservation created',
           desc: `${guestStr} — Room ${roomStr}`,
-          time: 'Just now'
+          time: b.bookedOn || 'Recently'
         });
       });
       orders.slice(0, 2).forEach(o => {
         logs.push({
           icon: 'payment',
           title: 'Payment/Order received',
-          desc: `₹${o.total.toFixed(2)} — ${o.guestOrRoom || 'Restaurant'}`,
-          time: 'Recently'
+          desc: `₹${Number(o.total || 0).toFixed(2)} — ${o.guestOrRoom || 'Restaurant'}`,
+          time: (o.date || o.timestamp || '').slice(0, 10) || 'Recently'
         });
       });
       setRecentLog(logs);
     };
 
     loadDashboardData();
-  }, [activeRooms, bookings, orders]);
+  }, [activeRooms, bookings, orders, weekRange]);
 
   const pieData = [
     { name: 'Available', value: roomBreakdown.available, color: '#10b981' },
@@ -156,8 +167,8 @@ export default function Dashboard() {
       {/* Top Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-2">
         <div>
-          <h1 className="text-[28px] font-black text-slate-900 tracking-tight">Dashboard</h1>
-          <p className="text-sm text-slate-500 font-medium mt-1">Welcome back, System Admin! Here's what's happening today.</p>
+          <h1 className="text-[28px] font-black text-slate-900 tracking-tight">{property?.name || 'Hotel'} – Dashboard</h1>
+          <p className="text-sm text-slate-500 font-medium mt-1">Welcome back, {user?.name || 'System Admin'}! Here's what's happening today.</p>
         </div>
         <div className="flex items-center gap-3">
           <button className="flex items-center px-4 py-2.5 bg-white border border-slate-200 rounded-lg text-sm font-bold text-slate-700 hover:bg-slate-50 shadow-sm transition-all">
@@ -165,7 +176,17 @@ export default function Dashboard() {
             {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
             <ChevronDownIcon className="w-4 h-4 ml-2 text-slate-400" />
           </button>
-          <button className="flex items-center px-4 py-2.5 bg-indigo-600 rounded-lg text-sm font-bold text-white shadow-md shadow-indigo-200 hover:bg-indigo-700 transition-all">
+          <button
+            onClick={() => {
+              const rows = revenueChartData.map((d) => ({ hotel: property?.name, day: d.name, revenue: d.revenue }));
+              downloadCsv(`${(property?.code || 'hotel').toLowerCase()}-weekly-revenue.csv`, toCsv([
+                { key: 'hotel', label: 'Hotel' },
+                { key: 'day', label: 'Day' },
+                { key: 'revenue', label: 'Revenue (INR)' },
+              ], rows));
+            }}
+            className="flex items-center px-4 py-2.5 bg-indigo-600 rounded-lg text-sm font-bold text-white shadow-md shadow-indigo-200 hover:bg-indigo-700 transition-all"
+          >
             <Download className="w-4 h-4 mr-2" />
             Export Report
           </button>
@@ -294,14 +315,14 @@ export default function Dashboard() {
             <div>
               <h3 className="font-bold text-slate-900 text-sm mb-2">Weekly Revenue</h3>
               <div className="flex items-center gap-3">
-                <span className="text-3xl font-black text-slate-900">₹{totalRevenue > 0 ? totalRevenue.toLocaleString() : '8,45,230'}</span>
-                <span className="px-2 py-1 bg-emerald-50 text-emerald-600 text-xs font-bold rounded-md flex items-center">
-                  ↑ 12.5% <span className="hidden sm:inline ml-1 font-medium text-emerald-600/70">vs last week</span>
+                <span className="text-3xl font-black text-slate-900">₹{weeklyRevenue.toLocaleString('en-IN')}</span>
+                <span className={`px-2 py-1 text-xs font-bold rounded-md flex items-center ${revenueDelta >= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
+                  {revenueDelta >= 0 ? '↑' : '↓'} {Math.abs(revenueDelta)}% <span className="hidden sm:inline ml-1 font-medium opacity-75">vs last week</span>
                 </span>
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <select className="bg-slate-50 border border-slate-200 text-slate-600 text-xs font-bold rounded-lg px-3 py-2 outline-none">
+              <select value={weekRange} onChange={(e) => setWeekRange(e.target.value)} className="bg-slate-50 border border-slate-200 text-slate-600 text-xs font-bold rounded-lg px-3 py-2 outline-none">
                 <option>This Week</option>
                 <option>Last Week</option>
               </select>
@@ -313,7 +334,7 @@ export default function Dashboard() {
           
           <div className="flex-1 w-full mt-4 -ml-4">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={revenueData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+              <AreaChart data={revenueChartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.4}/>

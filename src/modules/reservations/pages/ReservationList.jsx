@@ -25,14 +25,7 @@ export default function ReservationList() {
 
   // Fetch rooms for the dropdown
   const availableRooms = useMemo(() => {
-    if (savedRooms.length > 0) {
-      return savedRooms.filter(r => r.status !== 'Occupied' && r.status !== 'Maintenance' && r.condition !== 'Out of Order');
-    }
-    return [
-      { id: '101', type: 'Classic King Room', status: 'Available' },
-      { id: '105', type: 'Classic King Room', status: 'Available' },
-      { id: '204', type: 'Classic King Room', status: 'Available' }
-    ];
+    return savedRooms.filter(r => r.status !== 'Occupied' && r.status !== 'Maintenance' && r.condition !== 'Out of Order');
   }, [savedRooms]);
 
   const handleStatusChange = (id, newStatus) => {

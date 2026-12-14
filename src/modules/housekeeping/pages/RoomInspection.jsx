@@ -1,44 +1,19 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Loader2, ClipboardCheck, Check, X, AlertCircle, Search } from 'lucide-react';
-import { housekeepingService } from '../../../services/housekeepingService';
+import { usePms } from '../../../store/pmsStore';
 
 export default function RoomInspection() {
-  const [inspections, setInspections] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [inspections, setInspections] = usePms('inspections');
+  const isLoading = false;
   const [searchTerm, setSearchTerm] = useState('');
   const [processingId, setProcessingId] = useState(null);
 
-  useEffect(() => {
-    const fetchInspections = async () => {
-      try {
-        setIsLoading(true);
-        const data = await housekeepingService.getRoomsForInspection();
-        setInspections(data);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchInspections();
-  }, []);
-
-  const handleInspection = async (id, result) => {
+  const handleInspection = (id, result) => {
     const notes = result === 'Fail' ? prompt("Please enter the reason for failing this inspection:") : "";
-    
-    // If they cancel the prompt on a fail, abort the action
     if (result === 'Fail' && notes === null) return;
-
     setProcessingId(id);
-    try {
-      await housekeepingService.submitInspectionResult(id, result, notes);
-      // Remove the processed room from the list
-      setInspections(prev => prev.filter(ins => ins.id !== id));
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      setProcessingId(null);
-    }
+    setInspections(prev => prev.filter(item => item.id !== id));
+    setProcessingId(null);
   };
 
   const filteredInspections = inspections.filter(ins => 

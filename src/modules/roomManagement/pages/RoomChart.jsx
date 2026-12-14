@@ -1,8 +1,11 @@
 import { useState, useEffect } from 'react';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, User, CreditCard, Hash } from 'lucide-react';
-import { normalizeRoom, normalizeRoomType, read } from '../../../store/pmsStore';
+import { usePms } from '../../../store/pmsStore';
 
 export default function RoomChart() {
+  const [types] = usePms('roomTypes');
+  const [rawRooms] = usePms('rooms');
+  const [rawBookings] = usePms('bookings');
   const [rooms, setRooms] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [startDate, setStartDate] = useState(new Date());
@@ -11,25 +14,21 @@ export default function RoomChart() {
   const daysToShow = 14; // 2-week view
 
   useEffect(() => {
-    // 1. Fetch Rooms from your existing Rooms List database
-    // Rooms List grouped in Room Types order (priority).
-    const types = read('roomTypes').map(normalizeRoomType);
     const order = (name) => {
       const t = types.find((x) => x.categoryName === name);
       return t ? t.priority : 999;
     };
-    const activeRooms = read('rooms').map(normalizeRoom)
+    const activeRooms = rawRooms
       .map((r) => ({ ...r, category: r.categoryName || 'Unassigned' }))
       .sort((a, b) => order(a.category) - order(b.category) || a.roomNumber.localeCompare(b.roomNumber, undefined, { numeric: true }));
     setRooms(activeRooms);
 
-    // 2. Fetch Bookings; older ones use stayDates, newer ones checkIn/checkOut.
-    const savedBookings = read('bookings').map((b) => {
+    const savedBookings = rawBookings.map((b) => {
       const [sIn, sOut] = (b.stayDates || '').split(' to ');
       return { ...b, _in: b.checkIn && b.checkIn !== 'TBD' ? b.checkIn : sIn, _out: b.checkOut && b.checkOut !== 'TBD' ? b.checkOut : sOut };
     });
     setBookings(savedBookings);
-  }, []);
+  }, [types, rawRooms, rawBookings]);
 
   // --- DATE MATH UTILS ---
   const generateDates = () => {

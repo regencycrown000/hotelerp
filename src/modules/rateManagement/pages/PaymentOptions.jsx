@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Loader2, Info, CreditCard } from 'lucide-react';
-import { rateManagementService } from '../../../services/rateManagementService';
+import { logRateChange, newId, usePms } from '../../../store/pmsStore';
 
 export default function PaymentOptions() {
-  const [options, setOptions] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [options, setOptions] = usePms('paymentOptions');
+  const isLoading = false;
+  const isSubmitting = false;
 
   const [formData, setFormData] = useState({
     discountOn: 'Booking Engine',
@@ -13,33 +13,12 @@ export default function PaymentOptions() {
     discountPercentage: ''
   });
 
-  useEffect(() => {
-    const fetchOptions = async () => {
-      try {
-        setIsLoading(true);
-        const data = await rateManagementService.getPaymentOptions();
-        setOptions(data);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchOptions();
-  }, []);
-
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      await rateManagementService.createPaymentOption(formData);
-      alert('Payment Option successfully created!');
-      setFormData({ discountOn: 'Booking Engine', chargePercentage: '', discountPercentage: '' });
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      setIsSubmitting(false);
-    }
+    const entry = { id: newId('PO'), ...formData, createdAt: new Date().toISOString() };
+    setOptions([...options, entry]);
+    logRateChange('Payment option created', `${entry.discountOn} (${entry.chargePercentage || 0}% charge)`);
+    setFormData({ discountOn: 'Booking Engine', chargePercentage: '', discountPercentage: '' });
   };
 
   return (

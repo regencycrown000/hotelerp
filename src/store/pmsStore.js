@@ -1,9 +1,15 @@
-// Single source of truth for room & rate data.
-// Everything is kept in localStorage (the same storage the rest of the app uses),
-// and every page reads it through usePms() so a change on one page shows everywhere.
+// Single source of truth for multi-property room, rate, booking, and operations data.
+// Everything is kept in localStorage (synced with Cloudflare D1 via sync.js),
+// and every page reads it through usePms() / read() scoped by the active propertyId.
 import { useEffect, useState, useCallback } from 'react';
 
+export const SKYLINE_ID = 'PROP-SKYLINE';
+export const CROWN_ID = 'PROP-CROWN';
+
 export const KEYS = {
+  properties: 'pms_properties',
+  users: 'pms_users',
+  roles: 'pms_roles',
   roomTypes: 'global_room_types',
   rooms: 'global_rooms',
   bookings: 'global_bookings',
@@ -26,7 +32,36 @@ export const KEYS = {
   maintenance: 'global_maintenance',
   activityLogs: 'global_activity_logs',
   campaigns: 'global_campaigns',
+  paymentOptions: 'pms_payment_options',
+  addOns: 'pms_addons',
+  mlos: 'pms_mlos',
+  expediaPromotions: 'pms_expedia_promotions',
+  payments: 'pms_payments',
+  invoices: 'pms_invoices',
+  pettyCash: 'pms_petty_cash',
+  moneyRequests: 'pms_money_requests',
+  nightAudits: 'pms_night_audits',
+  cleaningTasks: 'pms_cleaning_tasks',
+  inspections: 'pms_inspections',
+  lostAndFound: 'pms_lost_and_found',
+  suppliers: 'pms_suppliers',
+  stockMovements: 'pms_stock_movements',
+  travelAgents: 'pms_travel_agents',
 };
+
+const SCOPED_ARRAYS = new Set([
+  'roomTypes', 'rooms', 'bookings', 'posOrders', 'ratePlans', 'seasons',
+  'discounts', 'otaDiscounts', 'linkedRates', 'rateLogs', 'inventoryLogs',
+  'whatsappLogs', 'guests', 'menuItems', 'inventory', 'serviceRequests',
+  'maintenance', 'activityLogs', 'campaigns', 'paymentOptions', 'addOns',
+  'mlos', 'expediaPromotions', 'payments', 'invoices', 'pettyCash',
+  'moneyRequests', 'nightAudits', 'cleaningTasks', 'inspections',
+  'lostAndFound', 'suppliers', 'stockMovements', 'travelAgents',
+]);
+
+const SCOPED_OBJECTS = new Set([
+  'oneClickConfig', 'discountSettings', 'pms_services',
+]);
 
 export const MEAL_PLANS = [
   { code: 'EP', label: 'EP (Room Only)' },
@@ -42,9 +77,15 @@ export const HK_STATUSES = ['Clean', 'Dirty', 'Repair Required', 'Closed for Mai
 export const CATEGORY_TYPES = ['Room', 'Suite', 'Apartment', 'Villa', 'Dormitory'];
 
 const EVENT = 'pms-store-change';
+export const PROPERTY_EVENT = 'pms-property-change';
+const ACTIVE_PROP_PREFIX = 'pms_active_property';
 
-// ---------- low level ----------
-export function read(name) {
+// ---------- low-level raw access (unfiltered) ----------
+function defaultFor(name) {
+  return ['rates', 'oneClickConfig', 'discountSettings', 'pms_services'].includes(name) ? {} : [];
+}
+
+export function readRaw(name) {
   const key = KEYS[name] || name;
   try {
     const raw = localStorage.getItem(key);
@@ -55,32 +96,198 @@ export function read(name) {
   }
 }
 
-export function write(name, value) {
+export function writeRaw(name, value) {
   const key = KEYS[name] || name;
   localStorage.setItem(key, JSON.stringify(value));
   window.dispatchEvent(new CustomEvent(EVENT, { detail: { key } }));
 }
 
-function defaultFor(name) {
-  return ['rates', 'oneClickConfig', 'discountSettings'].includes(name) ? {} : [];
+// ---------- user & active property ----------
+function currentAuthUser() {
+  try {
+    return JSON.parse(localStorage.getItem('user')) || null;
+  } catch {
+    return null;
+  }
+}
+
+function currentUserKey() {
+  const u = currentAuthUser();
+  return u?.id || u?.email || 'anon';
+}
+
+export function isAdminUser(user = currentAuthUser()) {
+  if (!user) return true; // before login / guest portal fallback
+  const role = String(user.role || '').toLowerCase();
+  if (role.includes('admin') || role.includes('super') || role.includes('owner')) return true;
+  const users = readRaw('users');
+  const match = Array.isArray(users) ? users.find((x) => x.email && user.email && x.email.toLowerCase() === user.email.toLowerCase()) : null;
+  if (match) {
+    const mRole = String(match.role || '').toLowerCase();
+    if (mRole.includes('admin') || mRole.includes('super') || mRole.includes('owner')) return true;
+    if (Array.isArray(match.propertyIds) && match.propertyIds.includes('*')) return true;
+    return false;
+  }
+  return Array.isArray(user.propertyIds) ? user.propertyIds.includes('*') : true;
+}
+
+export function getUserPropertyIds(user = currentAuthUser()) {
+  if (!user || isAdminUser(user)) return ['*'];
+  const users = readRaw('users');
+  const match = Array.isArray(users) ? users.find((x) => x.email && user.email && x.email.toLowerCase() === user.email.toLowerCase()) : null;
+  if (match && Array.isArray(match.propertyIds)) return match.propertyIds;
+  if (Array.isArray(user.propertyIds)) return user.propertyIds;
+  return [SKYLINE_ID];
+}
+
+export function getAllProperties() {
+  const list = readRaw('properties');
+  return Array.isArray(list) ? list : [];
+}
+
+export function getAccessibleProperties(includeInactive = false) {
+  const all = getAllProperties();
+  const active = includeInactive ? all : all.filter((p) => p.status !== 'Inactive');
+  const allowed = getUserPropertyIds();
+  if (allowed.includes('*')) return active;
+  return active.filter((p) => allowed.includes(p.id));
+}
+
+export function getActivePropertyId() {
+  const userKey = `${ACTIVE_PROP_PREFIX}_${currentUserKey()}`;
+  const stored = localStorage.getItem(userKey) || localStorage.getItem(ACTIVE_PROP_PREFIX);
+  const accessible = getAccessibleProperties();
+  if (stored && accessible.some((p) => p.id === stored)) return stored;
+  return accessible[0]?.id || getAllProperties()[0]?.id || SKYLINE_ID;
+}
+
+export function setActivePropertyId(id) {
+  const userKey = `${ACTIVE_PROP_PREFIX}_${currentUserKey()}`;
+  localStorage.setItem(userKey, id);
+  localStorage.setItem(ACTIVE_PROP_PREFIX, id);
+  window.dispatchEvent(new CustomEvent(PROPERTY_EVENT, { detail: { propertyId: id } }));
+}
+
+export function getActiveProperty() {
+  const id = getActivePropertyId();
+  return getAllProperties().find((p) => p.id === id) || getAllProperties()[0] || {
+    id: SKYLINE_ID,
+    name: 'Hotel Skyline Natekal',
+    code: 'SKY',
+    currency: 'INR',
+    timezone: 'Asia/Kolkata',
+    status: 'Active',
+  };
+}
+
+export function useActiveProperty() {
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setTick((t) => t + 1);
+    const onStore = (e) => {
+      const k = e.detail?.key ?? e.key;
+      if (!k || k === KEYS.properties || k === KEYS.users || k === 'user' || k.startsWith(ACTIVE_PROP_PREFIX)) bump();
+    };
+    window.addEventListener(PROPERTY_EVENT, bump);
+    window.addEventListener(EVENT, onStore);
+    window.addEventListener('storage', onStore);
+    return () => {
+      window.removeEventListener(PROPERTY_EVENT, bump);
+      window.removeEventListener(EVENT, onStore);
+      window.removeEventListener('storage', onStore);
+    };
+  }, []);
+
+  void tick;
+  const property = getActiveProperty();
+  const properties = getAccessibleProperties(false);
+  const allProperties = getAllProperties();
+  const setActiveProperty = useCallback((id) => setActivePropertyId(id), []);
+  return { property, propertyId: property.id, properties, allProperties, setActiveProperty };
+}
+
+// ---------- property-scoped read / write ----------
+// A per-hotel object is keyed by property ids ("PROP-..."); older data is one flat object.
+function isScopedObject(obj) {
+  const keys = Object.keys(obj || {});
+  return keys.length > 0 && keys.every((k) => k.startsWith('PROP-'));
+}
+
+export function read(name, propId = getActivePropertyId()) {
+  const raw = readRaw(name);
+  if (SCOPED_ARRAYS.has(name)) {
+    const arr = Array.isArray(raw) ? raw : [];
+    return arr.filter((r) => (r?.propertyId || SKYLINE_ID) === propId);
+  }
+  if (SCOPED_OBJECTS.has(name)) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    if (!isScopedObject(raw)) return propId === SKYLINE_ID ? raw : {}; // not migrated yet: Skyline's
+    return raw[propId] || {};
+  }
+  if (name === 'rates') {
+    const planIds = new Set(read('ratePlans', propId).map((p) => p.id));
+    const out = {};
+    if (raw && typeof raw === 'object') {
+      for (const [pid, val] of Object.entries(raw)) {
+        if (planIds.has(pid)) out[pid] = val;
+      }
+    }
+    return out;
+  }
+  return raw;
+}
+
+export function write(name, value, propId = getActivePropertyId()) {
+  if (SCOPED_ARRAYS.has(name)) {
+    const all = readRaw(name);
+    const others = (Array.isArray(all) ? all : []).filter((r) => (r?.propertyId || SKYLINE_ID) !== propId);
+    const stamped = (Array.isArray(value) ? value : []).map((r) => (r && typeof r === 'object' ? { ...r, propertyId: propId } : r));
+    writeRaw(name, [...others, ...stamped]);
+    return;
+  }
+  if (SCOPED_OBJECTS.has(name)) {
+    const all = readRaw(name);
+    let base = all && typeof all === 'object' && !Array.isArray(all) ? all : {};
+    if (!isScopedObject(base)) base = Object.keys(base).length ? { [SKYLINE_ID]: base } : {};
+    writeRaw(name, { ...base, [propId]: value });
+    return;
+  }
+  if (name === 'rates') {
+    const all = readRaw('rates');
+    const base = all && typeof all === 'object' ? { ...all } : {};
+    const propPlanIds = new Set(read('ratePlans', propId).map((p) => p.id));
+    // Remove old entries for this property's plans, then merge new ones
+    for (const pid of propPlanIds) delete base[pid];
+    if (value && typeof value === 'object') {
+      for (const [pid, val] of Object.entries(value)) {
+        base[pid] = val;
+      }
+    }
+    writeRaw('rates', base);
+    return;
+  }
+  writeRaw(name, value);
 }
 
 export const newId = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
 
 // React hook: [value, setValue]. Re-renders when any page writes the same key
-// (same tab via custom event, other tabs via the storage event).
+// OR when the active property changes.
 export function usePms(name) {
   const [value, setValue] = useState(() => normalize(name, read(name)));
   useEffect(() => {
     const key = KEYS[name] || name;
+    const refresh = () => setValue(normalize(name, read(name)));
     const sync = (e) => {
       const changed = e.detail?.key ?? e.key;
-      if (changed === key) setValue(normalize(name, read(name)));
+      if (changed === key || (name === 'rates' && changed === KEYS.ratePlans)) refresh();
     };
     window.addEventListener(EVENT, sync);
+    window.addEventListener(PROPERTY_EVENT, refresh);
     window.addEventListener('storage', sync);
     return () => {
       window.removeEventListener(EVENT, sync);
+      window.removeEventListener(PROPERTY_EVENT, refresh);
       window.removeEventListener('storage', sync);
     };
   }, [name]);
@@ -94,7 +301,9 @@ export function usePms(name) {
 // ---------- shapes ----------
 export function normalizeRoomType(t, i = 0) {
   return {
+    ...t,
     id: t.id || `RT-${i + 1}`,
+    propertyId: t.propertyId || SKYLINE_ID,
     categoryName: t.categoryName || t.category || 'Unnamed',
     baseOccupancy: Number(t.baseOccupancy ?? t.base ?? 2),
     maxOccupancy: Number(t.maxOccupancy ?? t.max ?? 3),
@@ -116,6 +325,7 @@ export function normalizeRoom(r) {
   return {
     ...r,
     id: r.id || `RM-${r.roomNumber}`,
+    propertyId: r.propertyId || SKYLINE_ID,
     roomNumber: String(r.roomNumber ?? r.id ?? ''),
     categoryName: r.categoryName || r.category || r.type || '',
     floor: r.floor || 'Floor 1',
@@ -215,29 +425,68 @@ export function logInventoryChange(action, details) {
   write('inventoryLogs', [{ id: newId('IL'), at: new Date().toISOString(), action, details }, ...logs].slice(0, 500));
 }
 
-// Renaming a room type must carry over to the rooms and rate plans that point at it.
+// Renaming a room type must carry over to the rooms and rate plans that point at it (within the active property).
 export function saveRoomType(type) {
-  const types = read('roomTypes').map(normalizeRoomType);
+  const propId = getActivePropertyId();
+  const types = read('roomTypes', propId).map(normalizeRoomType);
   const existing = types.find((t) => t.id === type.id);
   if (existing && existing.categoryName !== type.categoryName) {
-    write('rooms', read('rooms').map((r) => (normalizeRoom(r).categoryName === existing.categoryName ? { ...r, categoryName: type.categoryName } : r)));
-    write('ratePlans', read('ratePlans').map((p) => (p.roomTypeId === type.id ? { ...p, roomType: type.categoryName } : p)));
+    write('rooms', read('rooms', propId).map((r) => (normalizeRoom(r).categoryName === existing.categoryName ? { ...r, categoryName: type.categoryName } : r)), propId);
+    write('ratePlans', read('ratePlans', propId).map((p) => (p.roomTypeId === type.id ? { ...p, roomType: type.categoryName } : p)), propId);
   }
-  const next = existing ? types.map((t) => (t.id === type.id ? type : t)) : [...types, type];
-  write('roomTypes', next);
-  logInventoryChange(existing ? 'Room category updated' : 'Room category created', type.categoryName);
+  const stamped = { ...type, propertyId: propId };
+  const next = existing ? types.map((t) => (t.id === stamped.id ? stamped : t)) : [...types, stamped];
+  write('roomTypes', next, propId);
+  logInventoryChange(existing ? 'Room category updated' : 'Room category created', stamped.categoryName);
 }
 
-// ---------- seed / migration (runs once per version) ----------
-const SEED_VERSION = 1;
+// ---------- seed / migration (idempotent, safe to run twice) ----------
+const SEED_VERSION = 2;
 
-const SEED_TYPES = [
+const DEFAULT_PROPERTIES = [
+  {
+    id: SKYLINE_ID,
+    name: 'Hotel Skyline Natekal',
+    code: 'SKY',
+    address: 'Natekal, Mangalore',
+    city: 'Mangalore',
+    state: 'Karnataka',
+    phone: '',
+    email: '',
+    gstin: '',
+    checkInTime: '12:00',
+    checkOutTime: '11:00',
+    currency: 'INR',
+    timezone: 'Asia/Kolkata',
+    logo: '',
+    status: 'Active',
+  },
+  {
+    id: CROWN_ID,
+    name: 'Crown Regency',
+    code: 'CRN',
+    address: '',
+    city: '',
+    state: '',
+    phone: '',
+    email: '',
+    gstin: '',
+    checkInTime: '12:00',
+    checkOutTime: '11:00',
+    currency: 'INR',
+    timezone: 'Asia/Kolkata',
+    logo: '',
+    status: 'Active',
+  },
+];
+
+const SKYLINE_TYPES = [
   { id: 'RT-2BHK', categoryName: '2Bhk Apartment', baseOccupancy: 2, maxOccupancy: 3, baseRate: 3500, categoryType: 'Apartment', priority: 1 },
   { id: 'RT-4BED', categoryName: '4 Bed Room', baseOccupancy: 2, maxOccupancy: 3, baseRate: 3000, categoryType: 'Room', priority: 2 },
   { id: 'RT-STUDIO', categoryName: 'Studio Room', baseOccupancy: 2, maxOccupancy: 3, baseRate: 2000, categoryType: 'Room', priority: 3 },
 ];
 
-const SEED_ROOMS = [
+const SKYLINE_ROOMS = [
   ['201', '2Bhk Apartment', 'Floor 2'],
   ['202', 'Studio Room', 'Floor 2'],
   ['203', 'Studio Room', 'Floor 2'],
@@ -248,27 +497,81 @@ const SEED_ROOMS = [
   ['208', 'Studio Room', 'Floor 3'],
 ];
 
-// Values from the AsiaTech "Update Category" screen.
-const SEED_EXTRAS = { extraBeds: 1, extraBedCost: 500, children: 1, childCost: 500 };
-const SEEDED_NAMES = SEED_TYPES.map((t) => t.categoryName);
+const SKYLINE_EXTRAS = { extraBeds: 1, extraBedCost: 500, children: 1, childCost: 500 };
+const SKYLINE_NAMES = SKYLINE_TYPES.map((t) => t.categoryName);
 
+const CROWN_TYPES = [
+  { id: 'RT-CRN-KING', categoryName: 'Classic King Room', baseOccupancy: 2, maxOccupancy: 3, extraBeds: 1, extraBedCost: 0, children: 1, childCost: 0, baseRate: 9000, categoryType: 'Room', priority: 1 },
+  { id: 'RT-CRN-EXEC', categoryName: 'Executive Suite – 3 Bed (AC)', baseOccupancy: 2, maxOccupancy: 3, extraBeds: 1, extraBedCost: 0, children: 1, childCost: 0, baseRate: 9000, categoryType: 'Suite', priority: 2 },
+  { id: 'RT-CRN-FAM', categoryName: 'Family Suite – 4 Bed (AC)', baseOccupancy: 2, maxOccupancy: 3, extraBeds: 1, extraBedCost: 0, children: 1, childCost: 0, baseRate: 9000, categoryType: 'Suite', priority: 3 },
+  { id: 'RT-CRN-PREM', categoryName: 'Premium King Suite with Balcony (AC)', baseOccupancy: 2, maxOccupancy: 3, extraBeds: 1, extraBedCost: 0, children: 1, childCost: 0, baseRate: 9000, categoryType: 'Suite', priority: 4 },
+  { id: 'RT-CRN-DLX', categoryName: 'Deluxe Comfort Room', baseOccupancy: 2, maxOccupancy: 3, extraBeds: 1, extraBedCost: 0, children: 1, childCost: 0, baseRate: 12000, categoryType: 'Room', priority: 5 },
+];
+
+// Before sync starts: fill this browser so pages have data while it loads.
+// The server's copy then replaces anything it already has, and migrateSharedData()
+// runs again on the synced data (see main.jsx), so the result reaches every device.
 export function seedPmsData() {
   const version = Number(localStorage.getItem('pms_seed_version') || 0);
   if (version >= SEED_VERSION) return;
+  ensureDefaults({ markCrownSeeded: false });
+  localStorage.removeItem('pms_room_categories');
+  localStorage.setItem('pms_seed_version', String(SEED_VERSION));
+}
 
-  // Room types: keep what was entered, add the new fields.
-  let types = read('roomTypes');
-  if (!types.length) types = SEED_TYPES;
-  types = types.map((t, i) => {
-    const base = normalizeRoomType(t, i);
-    if (SEEDED_NAMES.includes(base.categoryName)) {
-      const seed = SEED_TYPES.find((s) => s.categoryName === base.categoryName);
+// After every first sync: migrate the shared data (idempotent; writes only what changes).
+export function migrateSharedData() {
+  ensureDefaults({ markCrownSeeded: true });
+}
+
+function ensureDefaults({ markCrownSeeded }) {
+  // 1. Ensure properties exist (Skyline + Crown Regency) without overwriting user edits.
+  const existingProps = getAllProperties();
+  const propMap = new Map(existingProps.map((p) => [p.id, p]));
+  let addedProp = false;
+  for (const def of DEFAULT_PROPERTIES) {
+    if (!propMap.has(def.id)) { propMap.set(def.id, def); addedProp = true; }
+  }
+  if (addedProp) writeRaw('properties', Array.from(propMap.values()));
+
+  // 2. Migrate all existing unstamped records to Hotel Skyline Natekal (PROP-SKYLINE).
+  for (const name of SCOPED_ARRAYS) {
+    const raw = readRaw(name);
+    if (Array.isArray(raw) && raw.length > 0) {
+      let changed = false;
+      const migrated = raw.map((r) => {
+        if (r && typeof r === 'object' && !r.propertyId) {
+          changed = true;
+          return { ...r, propertyId: SKYLINE_ID };
+        }
+        return r;
+      });
+      if (changed) writeRaw(name, migrated);
+    }
+  }
+  for (const name of SCOPED_OBJECTS) {
+    const raw = readRaw(name);
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      const keys = Object.keys(raw);
+      if (keys.length && !isScopedObject(raw)) {
+        writeRaw(name, { [SKYLINE_ID]: raw });
+      }
+    }
+  }
+
+  // 3. Ensure Skyline's 3 room types, 8 rooms, EP plans, and seasons exist (never overwrite existing!).
+  let skyTypes = read('roomTypes', SKYLINE_ID);
+  if (!skyTypes.length) skyTypes = SKYLINE_TYPES;
+  skyTypes = skyTypes.map((t, i) => {
+    const base = normalizeRoomType({ ...t, propertyId: SKYLINE_ID }, i);
+    if (SKYLINE_NAMES.includes(base.categoryName)) {
+      const seed = SKYLINE_TYPES.find((s) => s.categoryName === base.categoryName);
       return {
         ...base,
-        extraBeds: t.extraBeds ?? SEED_EXTRAS.extraBeds,
-        extraBedCost: t.extraBedCost ?? SEED_EXTRAS.extraBedCost,
-        children: t.children ?? SEED_EXTRAS.children,
-        childCost: t.childCost ?? SEED_EXTRAS.childCost,
+        extraBeds: t.extraBeds ?? SKYLINE_EXTRAS.extraBeds,
+        extraBedCost: t.extraBedCost ?? SKYLINE_EXTRAS.extraBedCost,
+        children: t.children ?? SKYLINE_EXTRAS.children,
+        childCost: t.childCost ?? SKYLINE_EXTRAS.childCost,
         categoryType: t.categoryType ?? seed.categoryType,
         priority: t.priority ?? seed.priority,
       };
@@ -276,58 +579,71 @@ export function seedPmsData() {
     return base;
   });
 
-  // Rooms: keep what was entered; seed the 8 rooms only if there are none.
-  let rooms = read('rooms');
-  // The housekeeping page writes demo rooms ({ id, type, condition }) when storage is empty;
-  // those have no roomNumber/categoryName and are not real inventory.
-  const looksLikeDemo = rooms.length > 0 && rooms.every((r) => !r.roomNumber && !r.categoryName);
-  if (!rooms.length || looksLikeDemo) {
-    rooms = SEED_ROOMS.map(([no, cat, floor]) =>
-      withHkStatus({ id: `RM-${no}`, roomNumber: no, categoryName: cat, floor, status: 'Available' }, no === '208' ? 'Dirty' : 'Clean'));
+  let skyRooms = read('rooms', SKYLINE_ID);
+  const looksLikeDemo = skyRooms.length > 0 && skyRooms.every((r) => !r.roomNumber && !r.categoryName);
+  if (!skyRooms.length || looksLikeDemo) {
+    skyRooms = SKYLINE_ROOMS.map(([no, cat, floor]) =>
+      withHkStatus({ id: `RM-${no}`, propertyId: SKYLINE_ID, roomNumber: no, categoryName: cat, floor, status: 'Available' }, no === '208' ? 'Dirty' : 'Clean'));
   } else {
-    rooms = rooms.map((r) => {
-      const n = normalizeRoom(r);
+    skyRooms = skyRooms.map((r) => {
+      const n = normalizeRoom({ ...r, propertyId: SKYLINE_ID });
       const fresh = !r.hkStatus && !r.condition;
-      // AsiaTech shows 208 as Dirty.
-      return withHkStatus(n, fresh && n.roomNumber === '208' && SEEDED_NAMES.includes(n.categoryName) ? 'Dirty' : n.hkStatus);
+      return withHkStatus(n, fresh && n.roomNumber === '208' && SKYLINE_NAMES.includes(n.categoryName) ? 'Dirty' : n.hkStatus);
     });
   }
 
-  // HK labels such as "2nd Floor - 201".
-  types = types.map((t) => {
+  skyTypes = skyTypes.map((t) => {
     const hk = { ...t.hkNumbers };
-    roomsOfType(rooms, t.categoryName).forEach((r) => { if (!hk[r.roomNumber]) hk[r.roomNumber] = defaultHkLabel(r); });
+    roomsOfType(skyRooms, t.categoryName).forEach((r) => { if (!hk[r.roomNumber]) hk[r.roomNumber] = defaultHkLabel(r); });
     return { ...t, hkNumbers: hk };
   });
 
-  // Rate plans: drop plans for categories that no longer exist (the old 5), add EP per type.
-  const typeById = Object.fromEntries(types.map((t) => [t.id, t]));
-  const typeByName = Object.fromEntries(types.map((t) => [t.categoryName, t]));
-  let plans = read('ratePlans')
+  const skyTypeById = Object.fromEntries(skyTypes.map((t) => [t.id, t]));
+  const skyTypeByName = Object.fromEntries(skyTypes.map((t) => [t.categoryName, t]));
+  let skyPlans = read('ratePlans', SKYLINE_ID)
     .map((p) => {
-      const t = typeById[p.roomTypeId] || typeByName[p.roomType];
-      return t ? { ...p, roomTypeId: t.id, roomType: t.categoryName } : null;
+      const t = skyTypeById[p.roomTypeId] || skyTypeByName[p.roomType];
+      return t ? { ...p, propertyId: SKYLINE_ID, roomTypeId: t.id, roomType: t.categoryName } : null;
     })
     .filter(Boolean);
-  types.forEach((t) => {
-    if (!plans.some((p) => p.roomTypeId === t.id && p.rateType === 'EP')) {
-      plans.push({ id: `RP-${t.id}-EP`, roomTypeId: t.id, roomType: t.categoryName, rateType: 'EP', status: 'Active', metaStatus: 'Active' });
+  skyTypes.forEach((t) => {
+    if (!skyPlans.some((p) => p.roomTypeId === t.id && p.rateType === 'EP')) {
+      skyPlans.push({ id: `RP-${t.id}-EP`, propertyId: SKYLINE_ID, roomTypeId: t.id, roomType: t.categoryName, rateType: 'EP', status: 'Active', metaStatus: 'Active' });
     }
   });
 
-  // Seasons
-  let seasons = read('seasons');
-  if (!seasons.length) {
-    seasons = [
-      { id: 'SN-NEW', name: 'New rates', status: 'Active', createdAt: new Date().toISOString() },
-      { id: 'SN-CUR', name: 'Current rates', status: 'Active', createdAt: new Date().toISOString() },
+  let skySeasons = read('seasons', SKYLINE_ID);
+  if (!skySeasons.length) {
+    skySeasons = [
+      { id: 'SN-NEW', propertyId: SKYLINE_ID, name: 'New rates', status: 'Active', createdAt: new Date().toISOString() },
+      { id: 'SN-CUR', propertyId: SKYLINE_ID, name: 'Current rates', status: 'Active', createdAt: new Date().toISOString() },
     ];
   }
 
-  write('roomTypes', types);
-  write('rooms', rooms);
-  write('ratePlans', plans);
-  write('seasons', seasons);
-  localStorage.removeItem('pms_room_categories'); // the old second category store
-  localStorage.setItem('pms_seed_version', String(SEED_VERSION));
+  write('roomTypes', skyTypes, SKYLINE_ID);
+  write('rooms', skyRooms, SKYLINE_ID);
+  write('ratePlans', skyPlans, SKYLINE_ID);
+  write('seasons', skySeasons, SKYLINE_ID);
+
+  // 4. Seed Crown Regency's 5 categories + EP rate plans (leave rooms, seasons, discounts, bookings empty).
+  // Seeded once for all devices: the flag lives on the synced Crown property, so
+  // deleting Crown's categories later doesn't bring them back.
+  const crownProp = getAllProperties().find((p) => p.id === CROWN_ID);
+  if (crownProp && !crownProp.defaultsSeeded && !read('roomTypes', CROWN_ID).length) {
+    const crownTypes = CROWN_TYPES.map((t, i) => normalizeRoomType({ ...t, propertyId: CROWN_ID }, i));
+    const crownPlans = crownTypes.map((t) => ({
+      id: `RP-${t.id}-EP`,
+      propertyId: CROWN_ID,
+      roomTypeId: t.id,
+      roomType: t.categoryName,
+      rateType: 'EP',
+      status: 'Active',
+      metaStatus: 'Active',
+    }));
+    write('roomTypes', crownTypes, CROWN_ID);
+    write('ratePlans', crownPlans, CROWN_ID);
+  }
+  if (markCrownSeeded && crownProp && !crownProp.defaultsSeeded && read('roomTypes', CROWN_ID).length) {
+    writeRaw('properties', getAllProperties().map((p) => (p.id === CROWN_ID ? { ...p, defaultsSeeded: true } : p)));
+  }
 }

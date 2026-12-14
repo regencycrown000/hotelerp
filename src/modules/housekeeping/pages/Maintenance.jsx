@@ -1,35 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Loader2, Wrench, Plus, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
-import { housekeepingService } from '../../../services/housekeepingService';
+import { usePms } from '../../../store/pmsStore';
 
 export default function Maintenance() {
-  const [tickets, setTickets] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [tickets, setTickets] = usePms('maintenance');
+  const isLoading = false;
   const [filter, setFilter] = useState('Active'); // Active will show Reported + In Progress
 
-  useEffect(() => {
-    const fetchTickets = async () => {
-      try {
-        setIsLoading(true);
-        const data = await housekeepingService.getMaintenanceTasks();
-        setTickets(data);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchTickets();
-  }, []);
-
-  const handleUpdateStatus = async (id, newStatus) => {
-    // Optimistic UI update
+  const handleUpdateStatus = (id, newStatus) => {
     setTickets(prev => prev.map(t => t.id === id ? { ...t, status: newStatus } : t));
-    try {
-      await housekeepingService.updateMaintenanceTask(id, newStatus);
-    } catch (err) {
-      alert("Failed to update ticket.");
-    }
   };
 
   // Filter Logic

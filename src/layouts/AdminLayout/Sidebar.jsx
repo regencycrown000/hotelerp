@@ -170,6 +170,7 @@ const navGroups = [
     label: 'MANAGEMENT',
     icon: Settings,
     items: [
+      { name: 'Properties', path: '/properties' },
       { name: 'Activity Logs', path: '/activity-logs' },
       { name: 'Settings', path: '/settings' },
     ]

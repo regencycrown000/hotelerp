@@ -2,10 +2,12 @@ import { useMemo } from 'react';
 import { TrendingUp, Users, Building, Wallet, FileBarChart, ArrowRight, BarChart3, PieChart, Activity, IndianRupee, Shield, CreditCard } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { dashboardData } from '../reportData';
+import { useActiveProperty } from '../../../store/pmsStore';
 
 export default function ReportsDashboard() {
-  // Computed from bookings, POS orders, rooms and change logs stored in the app.
-  const data = useMemo(() => dashboardData(), []);
+  const { property, propertyId } = useActiveProperty();
+  // Computed from bookings, POS orders, rooms and change logs stored for the active property.
+  const data = useMemo(() => dashboardData(), [propertyId]);
 
   const formatINR = (amount) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(amount);
   const periodText = `${data.period.from} to ${data.period.to}`;
@@ -30,7 +32,7 @@ export default function ReportsDashboard() {
       {/* HEADER */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Executive Dashboard</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{property?.name} – Executive Reports</h1>
           <p className="text-sm text-slate-500 mt-1">High-level overview of property performance and report generation.</p>
         </div>
         <div className="flex gap-3">

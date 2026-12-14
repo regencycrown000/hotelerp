@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
 import { Loader2, Ban, CalendarDays, Save } from 'lucide-react';
-import { rateManagementService } from '../../../services/rateManagementService';
+import { isoDate, logRateChange, usePms } from '../../../store/pmsStore';
 
 export default function MlosStopSell() {
+  const [types] = usePms('roomTypes');
+  const [savedMlos, setSavedMlos] = usePms('mlos');
   const [restrictionData, setRestrictionData] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const isLoading = false;
   const [isSaving, setIsSaving] = useState(false);
 
   // Generate 14 days for the X-Axis headers
@@ -12,7 +14,7 @@ export default function MlosStopSell() {
     const d = new Date();
     d.setDate(d.getDate() + i);
     return {
-      full: d.toISOString().split('T')[0],
+      full: isoDate(d),
       dayName: d.toLocaleDateString('en-US', { weekday: 'short' }),
       dateNum: d.getDate(),
       month: d.toLocaleDateString('en-US', { month: 'short' })
@@ -20,30 +22,21 @@ export default function MlosStopSell() {
   });
 
   useEffect(() => {
-    const loadData = async () => {
-      try {
-        setIsLoading(true);
-        const data = await rateManagementService.getMlosStopSell();
-        setRestrictionData(data);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    loadData();
-  }, []);
+    const byId = new Map(savedMlos.map((r) => [r.categoryId, r]));
+    const rows = types.map((t) => byId.get(t.id) || {
+      categoryId: t.id,
+      categoryName: t.categoryName,
+      dates: {},
+    });
+    setRestrictionData(rows);
+  }, [types, savedMlos]);
 
-  const handleSave = async () => {
+  const handleSave = () => {
     setIsSaving(true);
-    try {
-      await rateManagementService.updateRestrictions(restrictionData);
-      alert('Restrictions saved successfully!');
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      setIsSaving(false);
-    }
+    setSavedMlos(restrictionData.map((r) => ({ ...r, id: r.categoryId })));
+    logRateChange('MLOS / Stop-sell updated', `${restrictionData.length} room type(s)`);
+    setIsSaving(false);
+    alert('Restrictions saved successfully!');
   };
 
   return (

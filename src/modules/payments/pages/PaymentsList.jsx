@@ -1,27 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Loader2, Search, Plus, CreditCard, Smartphone, Banknote, Building, CheckCircle2, Clock } from 'lucide-react';
-import { financialService } from '../../../services/financialService';
+import { useActiveProperty, usePms } from '../../../store/pmsStore';
 
 export default function PaymentsList() {
-  const [payments, setPayments] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const { property } = useActiveProperty();
+  const [payments] = usePms('payments');
+  const isLoading = false;
   const [searchQuery, setSearchQuery] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
-
-  useEffect(() => {
-    const fetchPayments = async () => {
-      try {
-        setIsLoading(true);
-        const data = await financialService.getPayments();
-        setPayments(data);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchPayments();
-  }, []);
 
   const formatINR = (amount) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(amount);
 
@@ -54,7 +40,7 @@ export default function PaymentsList() {
       {/* HEADER */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Payment Ledger</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">{property?.name} – Payment Ledger</h1>
           <p className="text-sm text-slate-500 mt-1">Track daily receipts, advance deposits, and settled accounts.</p>
         </div>
         <button 

@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { Coffee, CalendarClock, MessageSquare, CreditCard, Award, MapPin, ChefHat, LogOut, KeyRound } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { usePms } from '../../../store/pmsStore';
+import { useActiveProperty, usePms } from '../../../store/pmsStore';
 
 export default function GuestDashboard() {
   const navigate = useNavigate();
+  const { property } = useActiveProperty();
   const [savedBookings] = usePms('bookings');
   const [savedGuests] = usePms('guests');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -63,7 +64,7 @@ export default function GuestDashboard() {
               <KeyRound className="w-8 h-8 text-white" />
             </div>
           </div>
-          <h2 className="text-2xl font-bold text-white text-center mb-2">LUXPMS Guest Portal</h2>
+          <h2 className="text-2xl font-bold text-white text-center mb-2">{property?.name || 'LUXPMS'} Guest Portal</h2>
           <p className="text-slate-300 text-sm text-center mb-8">Enter your details to access your digital room key and hotel services.</p>
           
           <form onSubmit={handleLogin} className="space-y-5">

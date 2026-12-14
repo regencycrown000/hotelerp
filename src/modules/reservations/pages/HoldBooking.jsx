@@ -1,18 +1,19 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Clock, ArrowLeft, Loader2, Calendar, Users, Tag } from 'lucide-react';
-import { guestService } from '../../../services/guestService';
-import { reservationService } from '../../../services/reservationService';
+import { useGlobalState } from '../../../context/GlobalStateContext';
+import { newId, usePms } from '../../../store/pmsStore';
 
 export default function HoldBooking() {
   const navigate = useNavigate();
-  const [guests, setGuests] = useState([]);
-  const [isLoadingGuests, setIsLoadingGuests] = useState(true);
+  const { addBooking } = useGlobalState();
+  const [guests] = usePms('guests');
+  const [roomTypes] = usePms('roomTypes');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [formData, setFormData] = useState({
     guestId: '',
-    roomTypeId: 'RT-01',
+    roomTypeId: '',
     mealPlan: 'EP',
     checkIn: '',
     checkOut: '',
@@ -20,22 +21,21 @@ export default function HoldBooking() {
     extraAdults: 0,
     children: 0,
     promoCode: '',
-    status: 'Pending' // Explicitly tell the PHP API to put this on hold!
+    status: 'Pending'
   });
 
   useEffect(() => {
-    const fetchGuests = async () => {
-      const data = await guestService.getAllGuests();
-      setGuests(data);
-      if (data.length > 0) setFormData(prev => ({ ...prev, guestId: data[0].id }));
-      setIsLoadingGuests(false);
-    };
-    fetchGuests();
-  }, []);
+    setFormData(prev => ({
+      ...prev,
+      guestId: guests.some(g => g.id === prev.guestId) ? prev.guestId : (guests[0]?.id || ''),
+      roomTypeId: roomTypes.some(t => t.id === prev.roomTypeId) ? prev.roomTypeId : (roomTypes[0]?.id || ''),
+    }));
+  }, [guests, roomTypes]);
 
-  const baseRate = 4000;
-  const extraAdultsCost = formData.extraAdults * 800;
-  const childrenCost = formData.children * 700;
+  const selectedType = roomTypes.find(t => t.id === formData.roomTypeId);
+  const baseRate = selectedType?.baseRate || 0;
+  const extraAdultsCost = formData.extraAdults * (selectedType?.extraBedCost || 0);
+  const childrenCost = formData.children * (selectedType?.childCost || 0);
   const subtotal = baseRate + extraAdultsCost + childrenCost;
   const discount = formData.promoCode.toUpperCase() === 'SUMMER10' ? subtotal * 0.10 : 0;
   const total = subtotal - discount;
@@ -43,13 +43,24 @@ export default function HoldBooking() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
-    try {
-      await reservationService.createReservation(formData);
-      navigate('/reservations');
-    } catch (err) {
-      alert(err.message);
-      setIsSubmitting(false);
-    }
+    const guestName = guests.find(g => g.id === formData.guestId)?.name || 'Walk-in Guest';
+    addBooking({
+      id: newId('BK'),
+      guestName,
+      checkIn: formData.checkIn || 'TBD',
+      checkOut: formData.checkOut || 'TBD',
+      roomType: selectedType?.categoryName || 'Unassigned',
+      roomTypeId: formData.roomTypeId,
+      mealPlan: formData.mealPlan,
+      roomNumber: 'Unassigned',
+      total,
+      status: 'Pending',
+      bookedOn: new Date().toISOString().split('T')[0],
+      guests: formData.adults + formData.extraAdults + formData.children,
+      paymentStatus: 'Unpaid',
+    });
+    setIsSubmitting(false);
+    navigate('/reservations');
   };
 
   return (
@@ -70,11 +81,10 @@ export default function HoldBooking() {
             
             <section>
               <h3 className="text-lg font-bold text-slate-900 border-b border-slate-100 pb-2 mb-4">Guest Information</h3>
-              {isLoadingGuests ? <Loader2 className="animate-spin w-5 h-5 text-amber-600" /> : (
-                <select value={formData.guestId} onChange={e => setFormData({...formData, guestId: e.target.value})} className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500">
-                  {guests.map(g => <option key={g.id} value={g.id}>{g.name} ({g.email})</option>)}
-                </select>
-              )}
+              <select value={formData.guestId} onChange={e => setFormData({...formData, guestId: e.target.value})} className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500">
+                {guests.length === 0 && <option value="">Walk-in Guest</option>}
+                {guests.map(g => <option key={g.id} value={g.id}>{g.name} ({g.email})</option>)}
+              </select>
             </section>
 
             <section>
@@ -93,8 +103,7 @@ export default function HoldBooking() {
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">Room Category</label>
                   <select value={formData.roomTypeId} onChange={e => setFormData({...formData, roomTypeId: e.target.value})} className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:ring-amber-500">
-                    <option value="RT-01">Classic King Room</option>
-                    <option value="RT-02">Executive Suite - 3 Bed (AC)</option>
+                    {roomTypes.map(rt => <option key={rt.id} value={rt.id}>{rt.categoryName}</option>)}
                   </select>
                 </div>
                 <div>

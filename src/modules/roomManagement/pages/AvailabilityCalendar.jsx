@@ -1,10 +1,13 @@
 import { useState, useEffect } from 'react';
 import { Loader2, Download, RefreshCw, Calendar as CalendarIcon } from 'lucide-react';
-import { isoDate, normalizeRoom, normalizeRoomType, read, roomsOfType } from '../../../store/pmsStore';
+import { isoDate, roomsOfType, usePms } from '../../../store/pmsStore';
 
 export default function AvailabilityCalendar() {
+  const [types] = usePms('roomTypes');
+  const [rooms] = usePms('rooms');
+  const [bookings] = usePms('bookings');
   const [calendarData, setCalendarData] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
 
   // Generate the next 14 days headers
   const dateHeaders = Array.from({ length: 14 }).map((_, i) => {
@@ -22,11 +25,9 @@ export default function AvailabilityCalendar() {
   // blocked = rooms housekeeping has closed (repair / maintenance).
   const loadData = () => {
     setIsLoading(true);
-    const types = read('roomTypes').map(normalizeRoomType).filter((t) => t.status === 'Active')
+    const activeTypes = types.filter((t) => t.status === 'Active')
       .sort((a, b) => a.priority - b.priority || a.categoryName.localeCompare(b.categoryName));
-    const rooms = read('rooms').map(normalizeRoom);
-    const bookings = read('bookings');
-    const data = types.map((t) => {
+    const data = activeTypes.map((t) => {
       const typeRooms = roomsOfType(rooms, t.categoryName);
       const blockedCount = typeRooms.filter((r) => r.hkStatus === 'Repair Required' || r.hkStatus === 'Closed for Maintenance').length;
       const dates = {};
@@ -48,7 +49,7 @@ export default function AvailabilityCalendar() {
   useEffect(() => {
     loadData();
     // eslint-disable-next-line
-  }, []);
+  }, [types, rooms, bookings]);
 
   // Calculate Overall Totals for the Footer
   const getOverallTotals = (dateString) => {

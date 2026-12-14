@@ -79,6 +79,7 @@ import RolesPermissions from '../modules/roles/pages/RolesPermissions';
 import TravelAgents from '../modules/users/pages/TravelAgents';
 import InHouseUsers from '../modules/users/pages/InHouseUsers';
 import SettingsDashboard from '../modules/settings/pages/SettingsDashboard';
+import Properties from '../modules/management/pages/Properties';
 import ActivityLogsList from '../modules/activity-logs/pages/ActivityLogsList';
 import CampaignList from '../modules/campaigns/pages/CampaignList';
 import CreateCampaign from '../modules/campaigns/pages/CreateCampaign';
@@ -229,6 +230,7 @@ const router = createHashRouter([
       { path: 'in-house-users', element: <InHouseUsers /> },
 
       // 14. MANAGEMENT
+      { path: 'properties', element: <Properties /> },
       { path: 'activity-logs', element: <ActivityLogsList /> },
       { path: 'settings', element: <SettingsDashboard /> },
       

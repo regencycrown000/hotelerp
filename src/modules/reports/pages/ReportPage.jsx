@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
-import { isoDate } from '../../../store/pmsStore';
+import { isoDate, useActiveProperty } from '../../../store/pmsStore';
 import { DataTable, Field, PageHeader, Panel, inputCls } from '../../../components/ui/FormKit';
 import {
   bookingAnalytics, downloadCsv, loadAll, logReport, occupancyReport, paymentReport, revenueReport, toCsv,
@@ -105,19 +105,21 @@ const REPORTS = {
 export const REPORT_KINDS = Object.keys(REPORTS);
 
 export default function ReportPage({ kind }) {
+  const { property, propertyId } = useActiveProperty();
   const def = REPORTS[kind];
   const today = new Date();
   const [from, setFrom] = useState(isoDate(new Date(today.getFullYear(), today.getMonth(), 1)));
   const [to, setTo] = useState(isoDate(today));
-  const report = useMemo(() => (from <= to ? def.build(loadAll(), from, to) : null), [def, from, to]);
+  const report = useMemo(() => (from <= to ? def.build(loadAll(), from, to) : null), [def, from, to, propertyId]);
 
+  const slug = (property?.code || property?.name || 'hotel').toLowerCase().replace(/\s+/g, '-');
   const exportCsv = () => report.tables.forEach((t, i) =>
-    downloadCsv(`${kind}${t.title ? `-${t.title.replace(/\s+/g, '-')}` : ''}-${from}-to-${to}.csv`.toLowerCase(), toCsv(t.columns, t.rows), i));
+    downloadCsv(`${slug}-${kind}${t.title ? `-${t.title.replace(/\s+/g, '-')}` : ''}-${from}-to-${to}.csv`.toLowerCase(), toCsv(t.columns, t.rows), i));
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       <PageHeader
-        title={def.title}
+        title={`${property?.name || 'Hotel'} – ${def.title}`}
         subtitle={def.subtitle}
         actions={
           <button onClick={exportCsv} disabled={!report} className="flex items-center px-4 py-2 bg-white border border-slate-300 rounded-lg text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">

@@ -1,7 +1,7 @@
 import { Menu, Bell, User, Search, LogOut, Settings as SettingsIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useAuthStore } from '../../store/authStore';
-import { RateWidget, ServicesWidget, SyncStatus, WhatsAppWidget } from './HeaderWidgets';
+import { HotelSwitcher, RateWidget, ServicesWidget, SyncStatus, WhatsAppWidget } from './HeaderWidgets';
 
 export default function Header({ toggleSidebar, toggleMobileMenu }) {
   const logout = useAuthStore((state) => state.logout);
@@ -32,11 +32,14 @@ export default function Header({ toggleSidebar, toggleMobileMenu }) {
       </div>
 
       <div className="flex items-center space-x-3 sm:space-x-4">
-        <div className="hidden md:flex items-center gap-2">
-          <SyncStatus />
-          <RateWidget />
-          <WhatsAppWidget />
-          <ServicesWidget />
+        <div className="flex items-center gap-2">
+          <HotelSwitcher />
+          <div className="hidden md:flex items-center gap-2">
+            <SyncStatus />
+            <RateWidget />
+            <WhatsAppWidget />
+            <ServicesWidget />
+          </div>
         </div>
         {/* Notifications */}
         <button className="relative p-2 text-slate-400 hover:text-brand-600 transition-colors rounded-full hover:bg-slate-50">

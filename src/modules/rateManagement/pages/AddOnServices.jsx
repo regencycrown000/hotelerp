@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Loader2, Info, PlusCircle, Image as ImageIcon } from 'lucide-react';
-import { rateManagementService } from '../../../services/rateManagementService';
+import { logRateChange, newId, usePms } from '../../../store/pmsStore';
 
 export default function AddOnServices() {
-  const [addOns, setAddOns] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [addOns, setAddOns] = usePms('addOns');
+  const isLoading = false;
+  const isSubmitting = false;
 
   const [formData, setFormData] = useState({
     name: '',
@@ -16,39 +16,23 @@ export default function AddOnServices() {
     image: null
   });
 
-  useEffect(() => {
-    const fetchAddOns = async () => {
-      try {
-        setIsLoading(true);
-        const data = await rateManagementService.getAddOns();
-        setAddOns(data);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    fetchAddOns();
-  }, []);
-
   const handleFileChange = (e) => {
     setFormData({ ...formData, image: e.target.files[0] });
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    setIsSubmitting(true);
-    try {
-      // We pass the raw object here. If sending a file to the PHP backend, 
-      // you will eventually update the service to use FormData.
-      await rateManagementService.createAddOn(formData);
-      alert('Add-On successfully created!');
-      setFormData({ name: '', cost: '', quantity: '', tax: '', description: '', image: null });
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      setIsSubmitting(false);
-    }
+    const entry = {
+      id: newId('ADD'),
+      name: formData.name,
+      cost: Number(formData.cost || 0),
+      quantity: Number(formData.quantity || 1),
+      tax: Number(formData.tax || 0),
+      description: formData.description,
+    };
+    setAddOns([...addOns, entry]);
+    logRateChange('Add-on service created', `${entry.name} (₹${entry.cost})`);
+    setFormData({ name: '', cost: '', quantity: '', tax: '', description: '', image: null });
   };
 
   return (
