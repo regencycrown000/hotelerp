@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { RefreshCw, Globe, Activity, CheckCircle2, DownloadCloud, MessageSquare, Code, PlugZap } from 'lucide-react';
 
-const OTAS = ['Booking.com', 'Expedia', 'MakeMyTrip / Goibibo', 'Agoda'];
 import { useActiveProperty, usePms } from '../../../store/pmsStore';
+import AgodaSetup, { useAgodaStatus } from '../components/AgodaSetup';
+
+const OTAS = ['Booking.com', 'Expedia', 'MakeMyTrip / Goibibo', 'Agoda'];
 
 export default function ChannelManager() {
   // --- STATE ---
@@ -11,10 +13,19 @@ export default function ChannelManager() {
   const [airbnb, setAirbnb] = usePms('airbnbConfig');
   const [airbnbMsg, setAirbnbMsg] = useState('');
 
-  // No OTA integration exists yet, so every channel is "Not connected". When a real
-  // integration is built, give its entry a status, last sync time and working actions here.
-  const connections = OTAS.map((name) => ({ name, connected: false, lastSync: null, pending: null }));
-  const logs = []; // filled by a real integration's sync history
+  // Only Agoda has an integration (booking import). The others stay "Not connected".
+  const [agoda, reloadAgoda] = useAgodaStatus();
+  const agodaLinked = /^\d+$/.test(String(property?.agoda?.hotelId || ''));
+  const agodaOn = !!(agoda?.configured && agoda?.ok && agodaLinked);
+  const connections = OTAS.map((name) => (name === 'Agoda'
+    ? { name, connected: agodaOn, lastSync: agodaLinked && agoda?.lastOkAt ? new Date(agoda.lastOkAt).toLocaleString() : null, pending: null, note: agodaOn ? 'Bookings only' : null }
+    : { name, connected: false, lastSync: null, pending: null }));
+  const logs = agoda?.lastRun ? [{
+    id: 'agoda', ota: 'Agoda', time: new Date(agoda.lastRun).toLocaleString(), type: agoda.ok ? 'success' : 'error',
+    message: agoda.ok
+      ? `Booking fetch worked: ${agoda.lastCounts?.received || 0} new, ${agoda.lastCounts?.updated || 0} updated, ${agoda.lastCounts?.cancelled || 0} cancelled`
+      : agoda.error || 'Booking fetch failed',
+  }] : [];
 
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
@@ -22,7 +33,7 @@ export default function ChannelManager() {
       <div>
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Channel Manager Sync</h1>
         <p className="text-sm text-slate-500 mt-1">
-          OTA connections for {property?.name}. No OTA is connected to LuxePMS yet, so rates, availability and bookings are not synced automatically.
+          OTA connections for {property?.name}. Agoda bookings can be imported (set up below). Rates and availability are not sent to any OTA yet.
         </p>
       </div>
 
@@ -41,7 +52,7 @@ export default function ChannelManager() {
                     <div>
                       <h4 className="font-bold text-slate-900">{c.name}</h4>
                       {c.connected ? (
-                        <p className="flex items-center text-xs font-bold text-emerald-600"><CheckCircle2 className="w-3 h-3 mr-1" /> Connected</p>
+                        <p className="flex items-center text-xs font-bold text-emerald-600"><CheckCircle2 className="w-3 h-3 mr-1" /> Connected{c.note ? ` · ${c.note}` : ''}</p>
                       ) : (
                         <p className="flex items-center text-xs font-bold text-slate-500"><PlugZap className="w-3 h-3 mr-1" /> Not connected</p>
                       )}
@@ -59,8 +70,8 @@ export default function ChannelManager() {
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    disabled={!c.connected}
-                    title={c.connected ? undefined : `${c.name} is not connected`}
+                    disabled
+                    title={c.connected ? `Sending rates to ${c.name} is not built yet` : `${c.name} is not connected`}
                     className="flex-1 flex justify-center items-center py-2 bg-slate-50 border border-slate-200 text-slate-700 rounded text-xs font-bold hover:bg-slate-100 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-slate-50"
                   >
                     <RefreshCw className="w-3.5 h-3.5 mr-1.5" /> Force Push
@@ -68,10 +79,11 @@ export default function ChannelManager() {
                   <button
                     type="button"
                     disabled={!c.connected}
+                    onClick={c.name === 'Agoda' ? () => document.getElementById('agoda-setup')?.scrollIntoView({ behavior: 'smooth' }) : undefined}
                     title={c.connected ? undefined : `${c.name} is not connected`}
                     className="flex-1 flex justify-center items-center py-2 bg-blue-600 text-white rounded text-xs font-bold hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-blue-600"
                   >
-                    <DownloadCloud className="w-3.5 h-3.5 mr-1.5" /> Test API Fetch
+                    <DownloadCloud className="w-3.5 h-3.5 mr-1.5" /> {c.name === 'Agoda' ? 'Fetch Bookings' : 'Test API Fetch'}
                   </button>
                 </div>
               </div>
@@ -87,11 +99,22 @@ export default function ChannelManager() {
               <Activity className="w-4 h-4 text-slate-400" />
             </div>
             <div className="p-4 flex-1 overflow-y-auto space-y-4">
-              {logs.length === 0 && <p className="text-xs text-slate-400">No sync activity. No OTA is connected yet.</p>}
+              {logs.length === 0 && <p className="text-xs text-slate-400">No sync activity yet.</p>}
+              {logs.map((log) => (
+                <div key={log.id} className="border-b border-slate-50 pb-4 last:border-0 last:pb-0">
+                  <div className="flex justify-between items-start mb-1">
+                    <span className="text-xs font-bold text-[#000082]">{log.ota}</span>
+                    <span className="text-[10px] text-slate-400 font-medium">{log.time}</span>
+                  </div>
+                  <p className={`text-xs ${log.type === 'error' ? 'text-rose-600 font-medium' : 'text-slate-600'}`}>{log.message}</p>
+                </div>
+              ))}
             </div>
           </div>
         </div>
       </div>
+
+      <div id="agoda-setup"><AgodaSetup status={agoda} reload={reloadAgoda} /></div>
 
       {/* AIRBNB CONNECT & MESSAGING + WEBSITE WIDGETS */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
